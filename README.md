@@ -112,7 +112,7 @@ import { openMath } from 'virtual:unffi/bindings/math'
 await using math = await openMath()
 ```
 
-Full API docs: [rajaniraiyn.github.io/unffi](https://rajaniraiyn.github.io/unffi)
+Full API docs: [unffi.rajaniraiyn.dev](https://unffi.rajaniraiyn.dev)
 
 ## License
 

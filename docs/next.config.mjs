@@ -2,9 +2,9 @@ import { createMDX } from 'fumadocs-mdx/next';
 
 const withMDX = createMDX();
 
-// Deploy under https://<user>.github.io/unffi/ on CI; serve at root locally.
-const isProd = process.env.NODE_ENV === 'production';
-const basePath = isProd ? '/unffi' : '';
+// Served at the root of https://unffi.rajaniraiyn.dev. Set a path here to
+// deploy under a subpath instead.
+const basePath = '';
 
 /** @type {import('next').NextConfig} */
 const config = {

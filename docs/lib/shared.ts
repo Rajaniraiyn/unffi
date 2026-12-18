@@ -3,9 +3,8 @@ export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';
 export const docsContentRoute = '/llms.mdx/docs';
 
-// Canonical origin. rajaniraiyn.github.io auto-redirects to the
-// custom domain (rajaniraiyn.dev), so this is safe to hardcode.
-export const siteUrl = 'https://rajaniraiyn.github.io';
+// Canonical origin.
+export const siteUrl = 'https://unffi.rajaniraiyn.dev';
 
 export const gitConfig = {
   user: 'rajaniraiyn',
