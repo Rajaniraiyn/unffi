@@ -7,18 +7,16 @@ UnFFI requires Bun 1.5 or later. Synchronous schemas without callbacks reuse the
 
 ## Quick start
 
-```ts twoslash
-import { dlopen, t } from 'unffi'
+With [`math.c` and its compiled library](/docs/binding-generation#open-an-existing-library) in the same directory, load the declarations using Zig or Clang.
 
-await using lib = await dlopen('./libmath.dylib', {
-  add: { args: [t.i32, t.i32], returns: t.i32 },
-  sqrt: { args: [t.f64], returns: t.f64 },
-})
+```ts title="main.ts"
+import { add } from './math.c' with { type: 'ffi' }
 
-const sum = lib.symbols.add(3, 4)
-//    ^?
-const root = lib.symbols.sqrt(2.0)
-//    ^?
+console.log(add(20, 22)) // 42
+```
+
+```sh
+bun --preload unffi/register main.ts
 ```
 
 ## Fast 64-bit integers
@@ -28,7 +26,7 @@ const root = lib.symbols.sqrt(2.0)
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-await using lib = await dlopen('./counter.dylib', {
+await using lib = await dlopen('./counter', {
   count: { args: [], returns: t.i64 },
 })
 
@@ -45,7 +43,7 @@ Use `t.buffer` for `TypedArray` arguments. UnFFI passes the backing pointer dire
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-await using lib = await dlopen('./fill.dylib', {
+await using lib = await dlopen('./fill', {
   fill: { args: [t.buffer, t.i32], returns: t.void },
 })
 
@@ -57,25 +55,7 @@ const result = lib.symbols.fill(buf, buf.byteLength)
 
 ## Callbacks
 
-Pass a JS function directly where `t.fn` is in the schema:
-
-```ts twoslash
-import { dlopen, t } from 'unffi'
-
-await using lib = await dlopen('./sorter.dylib', {
-  sort: {
-    args: [t.buffer, t.i32, t.fn([t.i32, t.i32], t.i32)],
-    returns: t.void,
-  },
-})
-
-lib.symbols.sort(new Int32Array(10), 10, (a, b) => {
-  //                                      ^?
-  return a - b
-})
-```
-
-The callback's `a` and `b` are typed as `number` from `t.i32`.
+Use [`t.fn` for function pointers](/docs/guides/callbacks) and keep the handle alive while native code can invoke the callback.
 
 ## Async calls
 
@@ -84,7 +64,7 @@ Mark a symbol `async: true` to receive a promise. Bun can still execute the nati
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-await using lib = await dlopen('./codec.dylib', {
+await using lib = await dlopen('./codec', {
   encode: { args: [t.buffer, t.i32], returns: t.i32, async: true },
 })
 
@@ -92,15 +72,6 @@ const outLen = await lib.symbols.encode(new Uint8Array(1024), 1024)
 //    ^?
 ```
 
-## NAPI interop
+## Node-API addons
 
-For native addons that expose a Node-API interface, use `t.bun.napi_env` and `t.bun.napi_value`:
-
-```ts
-await using addon = await dlopen('./addon.node', {
-  napi_register_module_v1: {
-    args: [t.bun.napi_env, t.bun.napi_value],
-    returns: t.bun.napi_value,
-  },
-})
-```
+Use [`unffi/napi`](/docs/runtimes/napi) to call JavaScript exports from an existing `.node` addon. Reserve `t.bun.napi_env` and `t.bun.napi_value` for native signatures that explicitly require Node-API values.

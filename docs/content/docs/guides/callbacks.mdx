@@ -18,7 +18,7 @@ void on_event(EventHandler handler) {
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-await using lib = await dlopen('./events.dylib', {
+await using lib = await dlopen('./events', {
   on_event: { args: [t.fn([t.i32], t.void)], returns: t.void },
 })
 
@@ -32,21 +32,33 @@ The `eventId` parameter is inferred as `number` from `t.i32` in the callback sig
 
 ## Sorting with a comparator
 
-```ts
-await using lib = await dlopen('./libc.dylib', {
-  qsort: {
-    args: [t.buffer, t.i32, t.i32, t.fn([t.pointer, t.pointer], t.i32)],
-    returns: t.void,
-  },
-})
+This example passes integer values to the comparator. Standard C `qsort` passes pointers and needs a different signature.
 
-const arr = new Int32Array([5, 3, 1, 4, 2])
-lib.symbols.qsort(arr, arr.length, 4, (a, b) => {
-  // a, b are bigint pointers into the array
-  // read values via DataView if you need them
-  return 0 // stable sort
-})
+```c title="sort.c"
+typedef int (*Compare)(int, int);
+
+void sort_i32(int *values, int count, Compare compare) {
+    for (int i = 1; i < count; ++i) {
+        int value = values[i];
+        int j = i;
+        while (j > 0 && compare(values[j - 1], value) > 0) {
+            values[j] = values[j - 1];
+            --j;
+        }
+        values[j] = value;
+    }
+}
 ```
+
+```ts title="main.ts"
+import { sort_i32 } from './sort.c' with { type: 'ffi' }
+
+const values = new Int32Array([3, 1, 2])
+sort_i32(values, values.length, (a, b) => (a > b ? 1 : a < b ? -1 : 0))
+console.log([...values]) // [1, 2, 3]
+```
+
+Build with the [Bun plugin](/docs/binding-generation#build-with-bun), or compile `sort.c` to a shared library and use the [runtime loader](/docs/binding-generation#open-an-existing-library).
 
 ## Callbacks with string arguments
 
@@ -60,7 +72,7 @@ void set_logger(LogFn fn);
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-await using lib = await dlopen('./logger.dylib', {
+await using lib = await dlopen('./logger', {
   set_logger: {
     args: [t.fn([t.cstring], t.void)],
     returns: t.void,
@@ -75,30 +87,9 @@ lib.symbols.set_logger((message) => {
 
 ## Callback lifetime
 
-The callback trampoline is tied to the library. It stays alive until the library is disposed.
+A library retains each callback until disposal. Reuse the same JavaScript function and `t.fn` token in hot loops. A fresh closure creates a new registration each time.
 
 <Callout type="warn">
-  If the native library may invoke a callback after the library is closed (e.g. a detached thread), you need
-  to wait for every callback to return before leaving the `using` block.
+  Stop the native producer and wait for outstanding callbacks before disposing the handle. Use a [scoped
+  handle](/docs/guides/lifecycle) if registrations need a shorter lifetime than a shared module.
 </Callout>
-
-## Multiple callbacks
-
-Within one library, passing the same JS function and the same `t.fn` token reuses a registration. Each new closure gets a separate registration that remains alive until you close the library. Reuse a named function in hot loops.
-
-```ts
-// Each call registers a new handler. Both stay alive until disposal.
-lib.symbols.set_logger((msg) => console.log('first:', msg))
-lib.symbols.set_logger((msg) => console.log('second:', msg))
-```
-
-## Returning values from callbacks
-
-The JS function's return type must match the callback signature:
-
-```ts
-// The schema already specifies t.fn([t.i32, t.i32], t.i32).
-lib.symbols.sort(buf, count, (a, b) => {
-  return a - b // must return number (i32)
-})
-```
