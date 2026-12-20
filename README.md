@@ -227,6 +227,10 @@ Mise pins Bun, Node and Deno. Linux uses Zig for compilation and linking, plus l
 - `MISE_NODE_VERSION=24 mise run test:node` exercises Koffi on Node 24.
 - `mise run docs` serves the docs. `mise run docs:build` exports the static site.
 
+## Releases
+
+Bump `package.json` on `main`, then push a matching tag such as `v0.2.0`. GitHub Actions tests the tag, publishes the package to npm with provenance and attaches the same tarball to a GitHub release. Stable versions refresh the docs from `main`. Prereleases such as `v0.3.0-beta.1` use the `next` npm tag and leave the stable docs unchanged.
+
 ## License
 
 MIT

@@ -1,30 +1,96 @@
 name: Publish
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v*']
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  verify:
+    if: github.event.deleted == false
     runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.tag.outputs.channel }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: jdx/mise-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          install_args: bun node
-
-      - run: mise run build
-
-      # bun pack resolves workspace deps and peer deps cleanly, producing a .tgz.
-      - name: Pack with bun
-        run: bun pm pack
-
-      - name: Publish to npm (OIDC provenance)
+          persist-credentials: false
+      - name: Check tag against package.json
+        id: tag
         run: |
-          TARBALL=$(ls *.tgz | head -1)
-          npm publish "$TARBALL" --provenance --access public
+          version=$(jq -er '.version' package.json)
+          if [[ "$GITHUB_REF_NAME" != "v$version" || ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-zA-Z.-]+)?$ ]]; then
+            echo "::error::Expected v$version, received $GITHUB_REF_NAME"
+            exit 1
+          fi
+          channel=latest
+          if [[ "$version" == *-* ]]; then channel=next; fi
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
+      - run: 'mise run check ::: test:wasm ::: test:native ::: test:libs'
+      - run: bun pm pack --ignore-scripts --filename unffi.tgz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: package
+          path: unffi.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
+        with:
+          install_args: node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: package
+      - name: Publish to npm with provenance
+        env:
+          CHANNEL: ${{ needs.verify.outputs.channel }}
+        run: npm publish ./unffi.tgz --access public --provenance --tag "$CHANNEL"
+
+  release:
+    needs: [verify, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: package
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CHANNEL: ${{ needs.verify.outputs.channel }}
+        run: |
+          args=("$GITHUB_REF_NAME" unffi.tgz --verify-tag --generate-notes)
+          if [[ "$CHANNEL" == next ]]; then args+=(--prerelease --latest=false); fi
+          gh release create "${args[@]}"
+
+  docs:
+    needs: [verify, release]
+    if: needs.verify.outputs.channel == 'latest'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      # The github-pages environment only accepts deployments from main.
+      - name: Refresh documentation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run docs.yml --ref main
