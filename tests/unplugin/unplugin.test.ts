@@ -22,15 +22,18 @@ describe('unffi unplugin integration', () => {
       libraryNames: ['libfixture.so'],
       env: 'UNFFI_FIXTURE_PATH',
     })
+      .replace(/\s+/g, ' ')
+      .replaceAll('[ ', '[')
+      .replaceAll(' ]', ']')
 
     expect(code).toContain('export const fixtureLibSchema')
     expect(code).toContain('getpid: { args: [], returns: t.i32 }')
     expect(code).toContain('strlen: { args: [t.cstring], returns: t.u64 }')
     expect(code).toContain('strcmp: { args: [t.cstring, t.cstring], returns: t.i32 }')
     expect(code).toContain('dlopen: { args: [t.cstring, t.i32], returns: t.pointer }')
-    expect(code).toContain('resolveBindingLibraryPathSync(fixtureLibLibraryPaths, { pathOverride })')
+    expect(code).toContain('createLibraryOpener(fixtureLibSchema, dlopen,')
     expect(code).not.toContain('platform: "linux"')
-    expect(code).toContain('export async function openFixtureLib')
+    expect(code).toContain('export const openFixtureLib')
   })
 
   test('watches the header and regenerates cached bindings on edits', async () => {
@@ -44,7 +47,7 @@ describe('unffi unplugin integration', () => {
         },
         { framework: 'vite' },
       ) as {
-        load(id: string): string
+        load(id: string): { code: string; map: string }
         watchChange(id: string, change: { event: 'update' }): void
       }
       const id = '\0unffi:bindings:fixture'
@@ -54,7 +57,7 @@ describe('unffi unplugin integration', () => {
           watched.add(file)
         },
       }
-      const load = () => plugin.load.call(context, id)
+      const load = () => plugin.load.call(context, id).code
       expect(await load()).toContain('first:')
       expect(watched.has(header)).toBe(true)
       writeFileSync(header, 'int second(void);')
@@ -75,9 +78,13 @@ test('direct imports are opt-in and handle Rollup 5 attribute IDs', () => {
     },
   }
   const loader = (direct?: true) =>
-    unplugin.raw(direct ? { direct } : {}, { framework: 'rollup' }) as { load(id: string): string | null }
+    unplugin.raw(direct ? { direct } : {}, { framework: 'rollup' }) as {
+      load(id: string): { code: string; map: string } | null
+    }
   const attributed = (type: string) => header + '?attributes=' + encodeURIComponent(JSON.stringify({ type }))
   expect(loader().load.call(context, header)).toBeNull()
   expect(loader(true).load.call(context, attributed('text'))).toBeNull()
-  expect(loader(true).load.call(context, attributed('unffi'))).toContain('export const schema')
+  const result = loader(true).load.call(context, attributed('unffi'))!
+  expect(result.code).toContain('export const schema')
+  expect(JSON.parse(result.map).sources).toEqual([header])
 })

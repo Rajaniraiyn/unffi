@@ -143,6 +143,10 @@
         "types": "./dist/loaders/node.d.ts",
         "default": "./dist/loaders/node.js"
       }
+    },
+    "./binding": {
+      "types": "./dist/binding.d.ts",
+      "default": "./dist/binding.js"
     }
   },
   "files": [
@@ -209,6 +213,7 @@
     "url": "https://github.com/Rajaniraiyn/unffi/issues"
   },
   "dependencies": {
+    "@jridgewell/gen-mapping": "^0.3.13",
     "knitwork": "^1.3.0",
     "vscode-jsonrpc": "^10.0.2"
   },

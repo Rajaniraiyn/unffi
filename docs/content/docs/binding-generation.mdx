@@ -104,7 +104,11 @@ loader or bundler plugin and a compiled library.
 ## Custom build tools
 
 `transformSource` from `unffi/generator` accepts a file name, source text, options and
-an output format. It returns generated code, source spans and parser diagnostics. The default
+an output format. It returns generated code, TypeScript identifier spans, a source map and parser diagnostics.
+Forward `output.text` and `output.map` to your bundler or use `inlineSource(output)`
+from the same entry for a standalone module. Source maps include the native source.
+Keep them private when shipping a closed-source library. Missing exports reported by
+name include the declaration's file, line and column. The default
 format is TypeScript. Use JavaScript when the bundler expects executable code.
 
 ```ts

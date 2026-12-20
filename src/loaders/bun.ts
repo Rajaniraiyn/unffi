@@ -1,3 +1,4 @@
+import { inlineSource } from '../generator/output.js'
 import { plugin } from 'bun'
 import { dirname, resolve } from 'node:path'
 import { loadSource, nativeSource } from '../generator/direct.js'
@@ -13,7 +14,7 @@ plugin({
       return { path: resolve(dirname(importer), path), namespace: 'unffi' }
     })
     build.onLoad({ filter: nativeSource, namespace: 'unffi' }, ({ path }) => ({
-      contents: loadSource(path).text,
+      contents: inlineSource(loadSource(path)),
       loader: 'js',
     }))
   },

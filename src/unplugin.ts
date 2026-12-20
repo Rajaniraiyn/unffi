@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { nativeSource, sourceLanguage, loadSource, type SourceOptions } from './generator/direct.js'
 import { dirname, isAbsolute, resolve } from 'node:path'
 import { createUnplugin } from 'unplugin'
 import type { HeaderSource, LibraryBinding } from './generator/ir.js'
-import { generateLibraryModule } from './generator/codegen.js'
+import { emitLibrary } from './generator/codegen.js'
 import { parseHeaderWithClang } from './generator/parser.js'
 
 export interface UnffiBindingEntry {
@@ -40,20 +41,27 @@ export function generateBindingModule(
   entry: UnffiBindingEntry,
   options: Pick<UnffiPluginOptions, 'clangPath'> = {},
 ): string {
+  return virtualModule(entry, options).text
+}
+
+function virtualModule(entry: UnffiBindingEntry, options: Pick<UnffiPluginOptions, 'clangPath'>) {
+  const content = readFileSync(entry.header, 'utf8')
   const header: HeaderSource = {
-    path: entry.header,
+    path: resolve(entry.header),
     language: entry.language ?? sourceLanguage(entry.header),
     ...(entry.includeDirs !== undefined && { includeDirs: entry.includeDirs }),
     ...(entry.defines !== undefined && { defines: entry.defines }),
   }
   const parsed = parseHeaderWithClang(header, {
+    content,
     platform: entry.platform ?? 'portable',
     ...(options.clangPath !== undefined && { clangPath: options.clangPath }),
   })
   const errors = parsed.diagnostics.filter((item) => item.level === 'error')
-  if (errors.length > 0) throw new Error(errors.map((item) => item.message).join('\n'))
+  if (errors.length > 0)
+    throw new Error(errors.map((item) => item.message.replaceAll('<stdin>', () => header.path)).join('\n'))
 
-  return generateLibraryModule(
+  return emitLibrary(
     {
       name: entry.name,
       platform: entry.platform ?? 'portable',
@@ -63,7 +71,17 @@ export function generateBindingModule(
       declarations: parsed.declarations,
     },
     { importPrefix: 'unffi', format: 'javascript' },
+    content,
   )
+}
+
+function bundleResult(output: ReturnType<typeof virtualModule>) {
+  return {
+    code: output.text,
+    get map() {
+      return JSON.stringify(output.map)
+    },
+  }
 }
 
 // Rollup 5 encodes import attributes into the ID passed to load.
@@ -85,7 +103,7 @@ function directPath(id: string) {
 
 export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
   const entries = new Map((options.entries ?? []).map((entry) => [entry.name, entry]))
-  const generated = new Map<string, string>()
+  const generated = new Map<string, ReturnType<typeof bundleResult>>()
 
   return {
     name: 'unffi-bindings',
@@ -115,11 +133,11 @@ export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
             ...(options.clangPath && { clangPath: options.clangPath }),
             ...(options.direct === true ? {} : options.direct),
           }
-          const { text, diagnostics } = loadSource(path, settings)
+          const output = loadSource(path, settings)
           if (options.diagnostics !== 'silent') {
-            for (const diagnostic of diagnostics) this.warn(diagnostic.message)
+            for (const diagnostic of output.diagnostics) this.warn(diagnostic.message)
           }
-          return text
+          return bundleResult(output)
         }
         if (!id.startsWith(resolvedPrefix)) return null
         const name = id.slice(resolvedPrefix.length)
@@ -129,7 +147,7 @@ export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
         const cached = generated.get(name)
         if (cached !== undefined) return cached
 
-        const code = generateBindingModule(entry, options)
+        const code = bundleResult(virtualModule(entry, options))
         generated.set(name, code)
         return code
       } catch (error) {
