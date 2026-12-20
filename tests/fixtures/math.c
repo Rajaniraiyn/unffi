@@ -29,7 +29,7 @@ void     noop(void) {}
 
 // ── cstring ───────────────────────────────────────────────────────────────────
 
-// Returns a static buffer — safe for single-threaded tests
+// Use the static return buffer only in single-threaded tests.
 const char *greet(const char *name) {
     static char buf[256];
     snprintf(buf, sizeof(buf), "Hello, %s", name);
@@ -67,7 +67,7 @@ void sort_i32(int32_t *arr, int32_t len,
             }
 }
 
-// calls fn(msg) — demonstrates cstring through a callback arg
+// Pass a C string to the callback.
 void with_message(void (*fn)(const char *), const char *msg) { fn(msg); }
 
 // Compare addresses without calling the retained function.

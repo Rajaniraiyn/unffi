@@ -41,11 +41,11 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
         `[unffi/napi] Failed to load native addon "${resolvedPath}".\n` +
         '  Deno requires --allow-ffi to load .node native addons.\n' +
         '  Run with: deno run --allow-ffi <script>\n' +
-        `  ${msg}`,
+        `  ${msg}`, { cause: e },
       )
     }
     throw new Error(
-      `[unffi/napi] Failed to load native addon "${resolvedPath}".\n  ${msg}`,
+      `[unffi/napi] Failed to load native addon "${resolvedPath}".\n  ${msg}`, { cause: e },
     )
   }
 

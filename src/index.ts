@@ -19,7 +19,7 @@ export async function dlopen<const S extends SymbolsSchema>(
     const { dlopen: denoDlopen } = await import('./adapters/deno.js')
     return denoDlopen(path, schema)
   }
-  // Fallback: node adapter (tries native node:ffi, then koffi) — Bun → Deno → Node → koffi
+  // Fallback: node adapter (tries native node:ffi, then koffi). Bun → Deno → Node → koffi
   const { dlopen: nodeDlopen } = await import('./adapters/node.js')
   return nodeDlopen(path, schema)
 }
