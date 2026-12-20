@@ -114,6 +114,28 @@ try {
 
 Both `lib[Symbol.dispose]()` and `await lib[Symbol.asyncDispose]()` release the handle at most once. Finish pending calls and stop native callbacks before leaving the scope. Disposal does not wait for work in flight.
 
+### Find undisposed libraries
+
+Import the optional tracker in tests or development. Track a freshly opened UnFFI handle once, before handing it to other code. The tracker returns the original handle and leaves its native functions untouched.
+
+```ts
+import { createLibraryTracker } from 'unffi/diagnostics'
+
+const tracker = createLibraryTracker((name) => console.warn('Missing disposal', name))
+{
+  await using math = tracker.track(
+    await dlopen('./math', {
+      add: { args: [t.i32, t.i32], returns: t.i32 },
+    }),
+    'math',
+  )
+  console.log(math.symbols.add(20, 22)) // 42
+}
+console.log(tracker.pending()) // []
+```
+
+Use `pending()` to check which disposers are still reachable at the end of a test. Keep the tracker alive for as long as you want reports. Garbage collection may never deliver a warning. The tracker never unloads a library because native code may still hold callback pointers.
+
 ## Passing callbacks
 
 Put `t.fn([...argTypes], returnType)` in the schema where a function pointer argument is expected. Pass a plain JS function at the call site. UnFFI wraps it automatically.

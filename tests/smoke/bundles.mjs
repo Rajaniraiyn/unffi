@@ -33,4 +33,7 @@ const metadata = await bundle('unffi/linux/libm', 'libmSchema', 'node')
 assert.doesNotMatch(metadata, /koffi|node:fs|dlopen/)
 const native = await bundle('unffi/linux/libm', 'openLibm', 'node')
 assert.doesNotMatch(native, /bun:ffi|Deno\.dlopen|sqlite3_open|unplugin/)
+for (const code of [schema, wasm, metadata, native]) {
+  assert.doesNotMatch(code, /FinalizationRegistry|WeakRef|already tracked/)
+}
 assert.match(native, /libm\.so/)

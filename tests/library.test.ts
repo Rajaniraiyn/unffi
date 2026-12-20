@@ -1,3 +1,4 @@
+import { createLibraryTracker } from '../src/diagnostics.js'
 import { expect, test } from 'bun:test'
 import { library } from '../src/library.js'
 import { t } from '../src/types.js'
@@ -51,4 +52,35 @@ test('a failed callback release does not strand the other registrations', () => 
   ).toThrow('release failed')
   expect(released).toEqual([1, 2])
   expect(() => registry.forType(t.i32)).toThrow('closed')
+})
+
+test('tracking preserves identity and follows synchronous and asynchronous scope exit', async () => {
+  const leaks: string[] = []
+  const tracker = createLibraryTracker((label) => leaks.push(label))
+  const handle = library({}, undefined)
+  {
+    await using outer = tracker.track(handle, 'outer')
+    expect(outer).toBe(handle)
+    expect(() => tracker.track(handle, 'duplicate')).toThrow('already tracked')
+    {
+      using inner = tracker.track(library({}, undefined), 'inner')
+      expect(inner.symbols).toEqual({})
+      expect(tracker.pending()).toEqual(['outer', 'inner'])
+    }
+    expect(tracker.pending()).toEqual(['outer'])
+  }
+  expect(tracker.pending()).toEqual([])
+  expect(leaks).toEqual([])
+})
+
+test('tracking ends even when native cleanup throws', () => {
+  const tracker = createLibraryTracker(() => {})
+  const handle = tracker.track(
+    library({}, () => {
+      throw new Error('release')
+    }),
+    'failed',
+  )
+  expect(() => handle[Symbol.dispose]()).toThrow('release')
+  expect(tracker.pending()).toEqual([])
 })
