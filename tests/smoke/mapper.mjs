@@ -23,14 +23,21 @@ try {
   write(
     'tsconfig.json',
     JSON.stringify({
-      compilerOptions: { target: 'esnext', module: 'preserve', strict: true, noEmit: true, types: [] },
+      compilerOptions: {
+        target: 'esnext',
+        module: 'preserve',
+        customConditions: ['bun'],
+        strict: true,
+        noEmit: true,
+        types: [],
+      },
       contentMappers: [{ package: 'unffi', options: { includeDirs: ['include'], defines: { MATH: 1 } } }],
       files: ['main.ts'],
     }),
   )
   mkdirSync(join(cwd, 'include'))
   write('include/shared.h', '#ifndef MATH\n#error missing define\n#endif')
-  write('math.h', '#include <shared.h>\nint add(int a,int b);')
+  write('math.h', '#include <shared.h>\nint add(int a,int b); void scale(double *data, int length);')
   write('source.c', 'double twice(double n) {return 2*n;}')
   write('cpp.hpp', 'extern "C" int count(void);')
   write(
@@ -38,7 +45,11 @@ try {
     `import { open, schema } from './math.h' with { type: 'ffi' }
 import { schema as c } from './source.c' with {type:'ffi'}
 import { schema as cpp } from './cpp.hpp' with {type:'ffi'}
-const lib=await open('./math')
+using lib=open('./math')
+await using second=await open('./math')
+second.symbols.scale(new Float64Array(2),2)
+// @ts-expect-error A double pointer requires 64-bit elements.
+second.symbols.scale(new Float32Array(2),2)
 const result:number = lib.symbols.add(1,2)
 schema.add
 c.twice
