@@ -13,5 +13,8 @@ export const advapi32Schema = {
 } as const satisfies SymbolsSchema
 
 export async function openAdvapi32(pathOverride?: string): Promise<InferLibrary<typeof advapi32Schema>> {
-  return dlopen(resolveBindingLibraryPathSync(advapi32LibraryPaths, { platform: 'win32', pathOverride }), advapi32Schema)
+  return dlopen(
+    resolveBindingLibraryPathSync(advapi32LibraryPaths, { platform: 'win32', pathOverride }),
+    advapi32Schema,
+  )
 }

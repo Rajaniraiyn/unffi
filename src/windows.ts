@@ -18,16 +18,15 @@ const windowsSystemDirs = dedupe([
 export const windowsLibraryPaths = {
   kernel32: {
     env: 'UNFFI_KERNEL32_PATH',
-    candidates: [
-      'kernel32.dll',
-      ...windowsSystemDirs.map(dir => `${dir}\\kernel32.dll`),
-    ],
+    candidates: ['kernel32.dll', ...windowsSystemDirs.map((dir) => `${dir}\\kernel32.dll`)],
   },
 } as const satisfies Record<string, WindowsLibraryPathSet>
 
 export const windowsKernel32Schema = kernel32Schema
 
-export async function openKernel32(pathOverride?: string): Promise<InferLibrary<typeof windowsKernel32Schema>> {
+export async function openKernel32(
+  pathOverride?: string,
+): Promise<InferLibrary<typeof windowsKernel32Schema>> {
   return dlopen(resolveWindowsLibraryPath(windowsLibraryPaths.kernel32, pathOverride), windowsKernel32Schema)
 }
 

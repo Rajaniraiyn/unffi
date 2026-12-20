@@ -8,15 +8,15 @@ export const schema = {
 } as const satisfies SymbolsSchema
 
 declare const lib: InferLibrary<typeof schema>
-export const result: number = lib.symbols.apply(x => x + 1, 1)
+export const result: number = lib.symbols.apply((x) => x + 1, 1)
 export const pending: Promise<bigint> = lib.symbols.read()
 export const maybe: boolean | Promise<boolean> = lib.symbols.maybe()
 // @ts-expect-error A runtime-selected async flag may yield a promise.
 export const syncOnly: boolean = lib.symbols.maybe()
 // @ts-expect-error Callback return type must match i32.
-lib.symbols.apply(x => String(x), 1)
+lib.symbols.apply((x) => String(x), 1)
 // @ts-expect-error Missing second argument.
-lib.symbols.apply(x => x)
+lib.symbols.apply((x) => x)
 
 import { defineSchema, pickSymbols, type InferArgs, type InferResult } from '../src/types.js'
 import { zlibSchema } from '../src/linux/zlib.js'

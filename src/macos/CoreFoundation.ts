@@ -22,6 +22,11 @@ export const coreFoundationSchema = {
   CFURLGetTypeID: { args: [], returns: t.usize },
 } as const satisfies SymbolsSchema
 
-export async function openCoreFoundation(pathOverride?: string): Promise<InferLibrary<typeof coreFoundationSchema>> {
-  return dlopen(resolveBindingLibraryPathSync(coreFoundationLibraryPaths, { platform: 'darwin', pathOverride }), coreFoundationSchema)
+export async function openCoreFoundation(
+  pathOverride?: string,
+): Promise<InferLibrary<typeof coreFoundationSchema>> {
+  return dlopen(
+    resolveBindingLibraryPathSync(coreFoundationLibraryPaths, { platform: 'darwin', pathOverride }),
+    coreFoundationSchema,
+  )
 }

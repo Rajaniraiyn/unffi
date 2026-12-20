@@ -49,14 +49,21 @@ export interface DenoT extends CoreT {
 }
 
 const coreDenoTypes: Record<CTypeKind, Deno.NativeResultType> = {
-  void:     'void',
-  bool:     'bool',
-  i8:       'i8',  i16: 'i16', i32: 'i32', i64: 'i64',
-  u8:       'u8',  u16: 'u16', u32: 'u32', u64: 'u64',
-  f32:      'f32', f64: 'f64',
-  cstring:  'pointer',
-  pointer:  'pointer',
-  buffer:   'buffer',
+  void: 'void',
+  bool: 'bool',
+  i8: 'i8',
+  i16: 'i16',
+  i32: 'i32',
+  i64: 'i64',
+  u8: 'u8',
+  u16: 'u16',
+  u32: 'u32',
+  u64: 'u64',
+  f32: 'f32',
+  f64: 'f64',
+  cstring: 'pointer',
+  pointer: 'pointer',
+  buffer: 'buffer',
   function: 'function',
 }
 
@@ -103,7 +110,9 @@ const denoExtensions: DenoT['deno'] = {
     return token as unknown as CType<Uint8Array>
   },
 
-  ptrOf(view) { return Deno.UnsafePointer.of(view as ArrayBufferView) },
+  ptrOf(view) {
+    return Deno.UnsafePointer.of(view as ArrayBufferView)
+  },
   readCString(pointer, offset) {
     if (pointer === null) throw new Error('[unffi/deno] readCString called with null pointer')
     return Deno.UnsafePointerView.getCString(pointer, offset)
@@ -124,7 +133,10 @@ function decodeCStringResult(ptr: Deno.PointerValue): string | null {
   return Deno.UnsafePointerView.getCString(ptr)
 }
 
-export async function dlopen<const S extends SymbolsSchema>(path: string, schema: S): Promise<InferLibrary<S>> {
+export async function dlopen<const S extends SymbolsSchema>(
+  path: string,
+  schema: S,
+): Promise<InferLibrary<S>> {
   const resolvedPath = await resolveLibraryPath(path, { extensions: [...libraryExtensions(), '.node'] })
   if (resolvedPath.endsWith('.node')) {
     const { dlopen: napiDlopen } = await import('./napi.js')
@@ -136,7 +148,7 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
   for (const [name, def] of Object.entries(schema)) {
     denoSymbols[name] = {
       parameters: def.args.map((a) => getDenoType(a)),
-      result:     getDenoResultType(def.returns),
+      result: getDenoResultType(def.returns),
       ...(def.async && { nonblocking: true }),
     }
   }
@@ -148,8 +160,9 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
     if (e instanceof Deno.errors.PermissionDenied) {
       throw new Error(
         '[unffi] Deno FFI requires the --allow-ffi permission flag.\n' +
-        '  Run your script with: deno run --allow-ffi <script.ts>\n' +
-        '  Docs: https://docs.deno.com/runtime/fundamentals/ffi/', { cause: e },
+          '  Run your script with: deno run --allow-ffi <script.ts>\n' +
+          '  Docs: https://docs.deno.com/runtime/fundamentals/ffi/',
+        { cause: e },
       )
     }
     throw e
@@ -163,12 +176,8 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
 
     if (!rawFn) throw new Error(`[unffi/deno] Symbol "${name}" not found in ${resolvedPath}`)
 
-    const cstringInIdx = def.args
-      .map((a, i) => (a.kind === 'cstring' ? i : -1))
-      .filter((i) => i !== -1)
-    const callbackIdx = def.args
-      .map((a, i) => (a.kind === 'function' ? i : -1))
-      .filter((i) => i !== -1)
+    const cstringInIdx = def.args.map((a, i) => (a.kind === 'cstring' ? i : -1)).filter((i) => i !== -1)
+    const callbackIdx = def.args.map((a, i) => (a.kind === 'function' ? i : -1)).filter((i) => i !== -1)
     const returnsCstring = def.returns.kind === 'cstring'
 
     if (cstringInIdx.length === 0 && callbackIdx.length === 0 && !returnsCstring) {
@@ -192,7 +201,7 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
       }
 
       for (const i of callbackIdx) {
-        const cb     = def.args[i] as CCallback<readonly CType<unknown>[], CType<unknown>>
+        const cb = def.args[i] as CCallback<readonly CType<unknown>[], CType<unknown>>
         const userFn = wrapped[i] as (...a: unknown[]) => unknown
         const cache = callbacks.forType(cb)
         const existing = cache.get(userFn)
@@ -201,33 +210,32 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
           continue
         }
 
-        const cbCstrIdx = cb.argTypes
-          .map((a, j) => (a.kind === 'cstring' ? j : -1))
-          .filter((j) => j !== -1)
+        const cbCstrIdx = cb.argTypes.map((a, j) => (a.kind === 'cstring' ? j : -1)).filter((j) => j !== -1)
         const cbReturnsCstring = cb.returnType.kind === 'cstring'
 
         const cbKeepAlive: Uint8Array[] = []
 
-        const inner = (cbCstrIdx.length === 0 && !cbReturnsCstring)
-          ? userFn
-          : (...cbArgs: unknown[]) => {
-            for (const j of cbCstrIdx) {
-              const p = cbArgs[j] as Deno.PointerValue
-              cbArgs[j] = p === null ? null : Deno.UnsafePointerView.getCString(p)
-            }
-            const r = userFn(...cbArgs)
-            if (cbReturnsCstring && typeof r === 'string') {
-              const bytes = enc.encode(r + '\0')
-              cbKeepAlive.push(bytes)
-              return Deno.UnsafePointer.of(bytes)
-            }
-            return r
-          }
+        const inner =
+          cbCstrIdx.length === 0 && !cbReturnsCstring
+            ? userFn
+            : (...cbArgs: unknown[]) => {
+                for (const j of cbCstrIdx) {
+                  const p = cbArgs[j] as Deno.PointerValue
+                  cbArgs[j] = p === null ? null : Deno.UnsafePointerView.getCString(p)
+                }
+                const r = userFn(...cbArgs)
+                if (cbReturnsCstring && typeof r === 'string') {
+                  const bytes = enc.encode(r + '\0')
+                  cbKeepAlive.push(bytes)
+                  return Deno.UnsafePointer.of(bytes)
+                }
+                return r
+              }
 
         const unsafeCb = new Deno.UnsafeCallback(
           {
             parameters: cb.argTypes.map((a) => getDenoType(a)),
-            result:     getDenoResultType(cb.returnType),
+            result: getDenoResultType(cb.returnType),
           } as Deno.UnsafeCallbackDefinition,
           inner as Deno.UnsafeCallbackFunction,
         )
@@ -252,9 +260,9 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
 
   let closed = false
   function close() {
-    if (closed) return  // idempotent: safe to call after `using` already disposed
+    if (closed) return // idempotent: safe to call after `using` already disposed
     closed = true
-    callbacks.close(cb => cb.close())
+    callbacks.close((cb) => cb.close())
     lib.close()
   }
 
@@ -262,6 +270,8 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
     symbols: wrappedSymbols as InferLibrary<S>['symbols'],
     close,
     [Symbol.dispose]: close,
-    [Symbol.asyncDispose]() { return Promise.resolve(close()) },
+    [Symbol.asyncDispose]() {
+      return Promise.resolve(close())
+    },
   }
 }

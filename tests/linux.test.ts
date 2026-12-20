@@ -1,10 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import {
-  linuxLibraryPaths,
-  openLibc,
-  openLibm,
-} from '../src/linux.js'
+import { linuxLibraryPaths, openLibc, openLibm } from '../src/linux.js'
 
 const isLinux = process.platform === 'linux'
 const runOnLinux = isLinux ? test : test.skip

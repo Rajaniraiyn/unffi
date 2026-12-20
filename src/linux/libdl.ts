@@ -13,5 +13,8 @@ export const libdlSchema = {
 } as const satisfies SymbolsSchema
 
 export async function openLibdl(pathOverride?: string): Promise<InferLibrary<typeof libdlSchema>> {
-  return dlopen(resolveBindingLibraryPathSync(libdlLibraryPaths, { platform: 'linux', pathOverride }), libdlSchema)
+  return dlopen(
+    resolveBindingLibraryPathSync(libdlLibraryPaths, { platform: 'linux', pathOverride }),
+    libdlSchema,
+  )
 }

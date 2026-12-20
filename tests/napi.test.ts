@@ -9,9 +9,9 @@ const BCRYPT_NODE = join(import.meta.dir, 'fixtures', `bcrypt.${fixture}.node`)
 function openNapi() {
   return dlopen(BCRYPT_NODE, {
     gen_salt_sync: { args: [t.cstring, t.i32, t.buffer], returns: t.cstring },
-    encrypt_sync:  { args: [t.cstring, t.cstring], returns: t.cstring },
-    compare_sync:  { args: [t.cstring, t.cstring], returns: t.bool },
-    get_rounds:    { args: [t.cstring], returns: t.i32 },
+    encrypt_sync: { args: [t.cstring, t.cstring], returns: t.cstring },
+    compare_sync: { args: [t.cstring, t.cstring], returns: t.bool },
+    get_rounds: { args: [t.cstring], returns: t.i32 },
   })
 }
 
@@ -24,7 +24,9 @@ function randomSeed() {
 let lib: ReturnType<typeof openNapi>
 
 describe.skipIf(!existsSync(BCRYPT_NODE))('napi adapter loads bcrypt', () => {
-  beforeAll(() => { lib = openNapi() })
+  beforeAll(() => {
+    lib = openNapi()
+  })
   afterAll(() => lib.close())
   test('gen_salt_sync produces a salt string', () => {
     const seed = randomSeed()

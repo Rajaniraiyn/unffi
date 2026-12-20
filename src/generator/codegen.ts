@@ -17,15 +17,17 @@ export function generateLibraryModule(binding: LibraryBinding, options: CodegenO
   const platformOption = formatPlatformOption(binding.platform)
 
   const js = options.format === 'javascript'
-  const imports = js ? [
-    `import { dlopen, t } from '${importPrefix}'`,
-    `import { resolveBindingLibraryPathSync } from '${importPrefix}/paths'`,
-  ] : [
-    `import type { InferLibrary, SymbolsSchema } from '${importPrefix}/define.js'`,
-    `import { dlopen } from '${importPrefix}/index.js'`,
-    `import { resolveBindingLibraryPathSync } from '${importPrefix}/paths.js'`,
-    `import { t } from '${importPrefix}/types.js'`,
-  ]
+  const imports = js
+    ? [
+        `import { dlopen, t } from '${importPrefix}'`,
+        `import { resolveBindingLibraryPathSync } from '${importPrefix}/paths'`,
+      ]
+    : [
+        `import type { InferLibrary, SymbolsSchema } from '${importPrefix}/define.js'`,
+        `import { dlopen } from '${importPrefix}/index.js'`,
+        `import { resolveBindingLibraryPathSync } from '${importPrefix}/paths.js'`,
+        `import { t } from '${importPrefix}/types.js'`,
+      ]
 
   return [
     ...imports,
@@ -36,10 +38,14 @@ export function generateLibraryModule(binding: LibraryBinding, options: CodegenO
     js ? '}' : '} as const',
     '',
     `export const ${schemaName} = {`,
-    ...functions.map(fn => `  ${quoteKey(fn.name)}: { args: [${fn.args.map(arg => arg.type.tExpression).join(', ')}], returns: ${fn.returns.tExpression} },`),
+    ...functions.map(
+      (fn) =>
+        `  ${quoteKey(fn.name)}: { args: [${fn.args.map((arg) => arg.type.tExpression).join(', ')}], returns: ${fn.returns.tExpression} },`,
+    ),
     js ? '}' : '} as const satisfies SymbolsSchema',
     '',
-    js ? `export async function ${openName}(pathOverride) {`
+    js
+      ? `export async function ${openName}(pathOverride) {`
       : `export async function ${openName}(pathOverride?: string): Promise<InferLibrary<typeof ${schemaName}>> {`,
     `  const path = resolveBindingLibraryPathSync(${pathsName}, { ${platformOption}pathOverride })`,
     `  return dlopen(path, ${schemaName})`,
@@ -61,7 +67,7 @@ function toLibraryPlatform(platform: LibraryBinding['platform']): 'linux' | 'dar
 }
 
 function formatStringArray(values: readonly string[]): string {
-  return `[${values.map(value => JSON.stringify(value)).join(', ')}]`
+  return `[${values.map((value) => JSON.stringify(value)).join(', ')}]`
 }
 
 function quoteKey(key: string): string {

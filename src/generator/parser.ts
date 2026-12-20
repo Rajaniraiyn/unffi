@@ -20,7 +20,12 @@ interface ClangNode {
   readonly isImplicit?: boolean
   readonly kind?: string
   readonly name?: string
-  readonly loc?: { readonly file?: string; readonly line?: number; readonly offset?: number; readonly includedFrom?: unknown }
+  readonly loc?: {
+    readonly file?: string
+    readonly line?: number
+    readonly offset?: number
+    readonly includedFrom?: unknown
+  }
   readonly type?: { readonly qualType?: string }
   readonly inner?: readonly ClangNode[]
 }
@@ -34,7 +39,7 @@ export function parseHeaderWithClang(source: HeaderSource, options: ParseHeaderO
     '-ast-dump=json',
     '-fsyntax-only',
     ...formatDefines(source.defines),
-    ...(source.includeDirs ?? []).flatMap(dir => ['-I', dir]),
+    ...(source.includeDirs ?? []).flatMap((dir) => ['-I', dir]),
     source.path,
   ]
 
@@ -43,11 +48,14 @@ export function parseHeaderWithClang(source: HeaderSource, options: ParseHeaderO
     return {
       source,
       declarations: [],
-      diagnostics: [{
-        level: 'error',
-        message: result.error?.message || result.stderr?.trim() || `${clang} exited with status ${result.status}`,
-        source: source.path,
-      }],
+      diagnostics: [
+        {
+          level: 'error',
+          message:
+            result.error?.message || result.stderr?.trim() || `${clang} exited with status ${result.status}`,
+          source: source.path,
+        },
+      ],
     }
   }
 
@@ -58,16 +66,22 @@ export function parseHeaderWithClang(source: HeaderSource, options: ParseHeaderO
     return {
       source,
       declarations: [],
-      diagnostics: [{
-        level: 'error',
-        message: `Failed to parse clang JSON AST: ${error instanceof Error ? error.message : String(error)}`,
-        source: source.path,
-      }],
+      diagnostics: [
+        {
+          level: 'error',
+          message: `Failed to parse clang JSON AST: ${error instanceof Error ? error.message : String(error)}`,
+          source: source.path,
+        },
+      ],
     }
   }
 }
 
-export function parseClangAst(source: HeaderSource, ast: ClangNode, platform: BindingPlatform = 'portable'): ParsedHeader {
+export function parseClangAst(
+  source: HeaderSource,
+  ast: ClangNode,
+  platform: BindingPlatform = 'portable',
+): ParsedHeader {
   const declarations: BindingDeclaration[] = []
   const diagnostics: BindingDiagnostic[] = []
   const sourcePath = resolve(source.path)
@@ -84,13 +98,14 @@ export function parseClangAst(source: HeaderSource, ast: ClangNode, platform: Bi
     if (!match) return known
     const result = resolveType(match[1]!.trim())
     const params = match[2]!.trim()
-    const args = params === 'void' ? [] : params.split(',').map(arg => resolveType(arg.trim()))
+    const args = params === 'void' ? [] : params.split(',').map((arg) => resolveType(arg.trim()))
     const scalar = (type: AbiType) => /^(?:[iu](?:8|16|32)|f(?:32|64))$/.test(type.kind)
     if (!(scalar(result) || result.kind === 'void') || !args.every(scalar)) return known
     return {
-      source, kind: 'function',
+      source,
+      kind: 'function',
       tsType: `(${args.map((arg, i) => `arg${i}: ${arg.tsType}`).join(', ')}) => ${result.tsType}`,
-      tExpression: `t.fn([${args.map(arg => arg.tExpression).join(', ')}], ${result.tExpression})`,
+      tExpression: `t.fn([${args.map((arg) => arg.tExpression).join(', ')}], ${result.tExpression})`,
     }
   }
 
@@ -100,7 +115,11 @@ export function parseClangAst(source: HeaderSource, ast: ClangNode, platform: Bi
     if (node.kind === 'FunctionDecl' && node.name && node.type?.qualType) {
       const parsed = parseFunctionType(node.type.qualType)
       if (!parsed) {
-        diagnostics.push({ level: 'warning', message: `Unsupported function type: ${node.type.qualType}`, symbol: node.name })
+        diagnostics.push({
+          level: 'warning',
+          message: `Unsupported function type: ${node.type.qualType}`,
+          symbol: node.name,
+        })
         return
       }
 
@@ -109,7 +128,8 @@ export function parseClangAst(source: HeaderSource, ast: ClangNode, platform: Bi
         name: `arg${index}`,
         type: resolveType(arg),
       }))
-      const unsupported = !isSupportedCType(returns) ? returns
+      const unsupported = !isSupportedCType(returns)
+        ? returns
         : args.find(({ type }) => type.kind !== 'function' && !isSupportedCType(type))?.type
       if (unsupported) {
         diagnostics.push({
@@ -167,9 +187,7 @@ function parseFunctionType(type: string): { returns: string; args: readonly stri
   const args = rawArgs.trim()
   return {
     returns: returns.trim(),
-    args: args === '' || args === 'void'
-      ? []
-      : splitArgs(args),
+    args: args === '' || args === 'void' ? [] : splitArgs(args),
   }
 }
 

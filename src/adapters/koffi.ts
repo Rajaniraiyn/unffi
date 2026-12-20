@@ -16,9 +16,12 @@ const require = createRequire(import.meta.url)
 let loaded: typeof koffi | undefined
 function getKoffi(): typeof koffi {
   try {
-    return loaded ??= require('koffi')
+    return (loaded ??= require('koffi'))
   } catch (cause) {
-    throw new Error('[unffi/node] Could not load the optional koffi backend. Install koffi for this platform.', { cause })
+    throw new Error(
+      '[unffi/node] Could not load the optional koffi backend. Install koffi for this platform.',
+      { cause },
+    )
   }
 }
 
@@ -27,7 +30,9 @@ type NativeType = Exclude<KoffiTypeSpec, string>
 type CallbackHandle = ReturnType<typeof koffi.register>
 
 type KoffiStructDef = Parameters<typeof koffi.struct>[0] extends infer P
-  ? P extends Record<string, unknown> ? P : Record<string, KoffiTypeSpec>
+  ? P extends Record<string, unknown>
+    ? P
+    : Record<string, KoffiTypeSpec>
   : Record<string, KoffiTypeSpec>
 
 // koffi.d.ts overlapping overloads make Parameters<typeof koffi.array>[2] resolve wrong
@@ -44,11 +49,11 @@ function brand<T>(native: NativeType): CType<T> {
 export interface KoffiT extends CoreT {
   readonly koffi: {
     /** UTF-16 string for Windows APIs that use wide strings (koffi `str16`). */
-    readonly str16:   CType<string>
+    readonly str16: CType<string>
     /** Pointer-sized unsigned integer, returns `bigint` (koffi `uintptr_t`). */
     readonly uintptr: CType<bigint>
     /** Pointer-sized signed integer, returns `bigint`  (koffi `intptr_t`). */
-    readonly intptr:  CType<bigint>
+    readonly intptr: CType<bigint>
     /** Build a struct type from a field map.
      *
      * ```ts
@@ -80,20 +85,27 @@ export interface KoffiT extends CoreT {
 }
 
 const coreKoffiTypes: Record<Exclude<CTypeKind, 'function'>, KoffiTypeSpec> = {
-  void:    'void',
-  bool:    'bool',
-  i8:      'int8',    i16: 'int16',   i32: 'int32',   i64: 'int64',
-  u8:      'uint8',   u16: 'uint16',  u32: 'uint32',  u64: 'uint64',
-  f32:     'float32', f64: 'float64',
-  cstring: 'str',     // koffi auto-encodes/decodes UTF-8 string ↔ char* (verified)
+  void: 'void',
+  bool: 'bool',
+  i8: 'int8',
+  i16: 'int16',
+  i32: 'int32',
+  i64: 'int64',
+  u8: 'uint8',
+  u16: 'uint16',
+  u32: 'uint32',
+  u64: 'uint64',
+  f32: 'float32',
+  f64: 'float64',
+  cstring: 'str', // koffi auto-encodes/decodes UTF-8 string ↔ char* (verified)
   pointer: 'void *',
-  buffer:  'void *',  // TypedArrays are passed zero-copy
+  buffer: 'void *', // TypedArrays are passed zero-copy
 }
 
 const koffiNamedExtras: Record<string, KoffiTypeSpec> = {
-  'koffi:str16':   'str16',
+  'koffi:str16': 'str16',
   'koffi:uintptr': 'uintptr_t',
-  'koffi:intptr':  'intptr_t',
+  'koffi:intptr': 'intptr_t',
 }
 
 export function getKoffiType(type: CType<unknown> | string): KoffiTypeSpec {
@@ -109,7 +121,8 @@ function resolveKind(kind: string): KoffiTypeSpec {
   if (kind in coreKoffiTypes) return coreKoffiTypes[kind as keyof typeof coreKoffiTypes]
   if (kind in koffiNamedExtras) return koffiNamedExtras[kind]!
   if (kind === 'function') return 'void *'
-  if (kind === 'koffi:native') throw new Error('[unffi/koffi] Internal: koffi:native type missing NativeType payload')
+  if (kind === 'koffi:native')
+    throw new Error('[unffi/koffi] Internal: koffi:native type missing NativeType payload')
   throw new Error(`[unffi/koffi] Unsupported FFI type "${kind}". ${runtimeHint(kind, 'node')}`)
 }
 
@@ -124,34 +137,26 @@ function asPointer(ref: CType<unknown> | KoffiTypeSpec): NativeType {
 
 function shouldNormalizeBigIntReturn(type: CType<unknown>): boolean {
   const kind = type.kind as string
-  return kind === 'i64'
-    || kind === 'u64'
-    || kind === 'koffi:uintptr'
-    || kind === 'koffi:intptr'
+  return kind === 'i64' || kind === 'u64' || kind === 'koffi:uintptr' || kind === 'koffi:intptr'
 }
 
 function normalizeReturnValue(type: CType<unknown>, value: unknown): unknown {
-  return shouldNormalizeBigIntReturn(type) && typeof value === 'number'
-    ? BigInt(value)
-    : value
+  return shouldNormalizeBigIntReturn(type) && typeof value === 'number' ? BigInt(value) : value
 }
 
 const koffiExtensions: KoffiT['koffi'] = {
-  str16:   { kind: 'koffi:str16'   } as unknown as CType<string>,
+  str16: { kind: 'koffi:str16' } as unknown as CType<string>,
   uintptr: { kind: 'koffi:uintptr' } as unknown as CType<bigint>,
-  intptr:  { kind: 'koffi:intptr'  } as unknown as CType<bigint>,
+  intptr: { kind: 'koffi:intptr' } as unknown as CType<bigint>,
 
   struct<T>(a: string | KoffiStructDef, b?: KoffiStructDef): CType<T> {
-    const native = (typeof a === 'string')
-      ? getKoffi().struct(a, b!)
-      : getKoffi().struct(a as KoffiStructDef)
+    const native = typeof a === 'string' ? getKoffi().struct(a, b!) : getKoffi().struct(a as KoffiStructDef)
     return brand<T>(native)
   },
 
   array<T>(ref: CType<T> | KoffiTypeSpec, len: number, hint?: KoffiArrayHint): CType<T[]> {
-    const native = hint === undefined
-      ? getKoffi().array(toSpec(ref), len)
-      : getKoffi().array(toSpec(ref), len, hint)
+    const native =
+      hint === undefined ? getKoffi().array(toSpec(ref), len) : getKoffi().array(toSpec(ref), len, hint)
     return brand<T[]>(native)
   },
 
@@ -178,7 +183,7 @@ const koffiExtensions: KoffiT['koffi'] = {
   encode(value: string, type: KoffiTypeSpec = 'str'): ArrayBuffer {
     const slot = getKoffi().sizeof(type)
     const size = slot > 0 ? Math.max(slot, value.length + 1) : value.length + 1
-    const buf  = new ArrayBuffer(size)
+    const buf = new ArrayBuffer(size)
     getKoffi().encode(buf, type, value)
     return buf
   },
@@ -187,8 +192,12 @@ const koffiExtensions: KoffiT['koffi'] = {
     return getKoffi().decode(ref, toSpec(type)) as T
   },
 
-  free(ref) { getKoffi().free(ref) },
-  get raw() { return getKoffi() },
+  free(ref) {
+    getKoffi().free(ref)
+  },
+  get raw() {
+    return getKoffi()
+  },
 }
 
 export const t: KoffiT = Object.assign({}, coreT, { koffi: koffiExtensions })
@@ -217,7 +226,6 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
   for (const [name, def] of Object.entries(schema)) {
     // Per-callback proto-pointer types, indexed by arg position.
     const callbackDefs: CallbackDef[] = []
-
 
     const argTypes: KoffiTypeSpec[] = def.args.map((a: CType<unknown>, i: number) => {
       if (a.kind === 'function') {
@@ -256,18 +264,20 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
             ),
           )
         }
-      : (...callArgs: unknown[]) => normalizeReturnValue(
-          returns,
-          fn(...wrapCallbacks(callArgs, callbackDefs, callbacks)),
-        )
+      : (...callArgs: unknown[]) =>
+          normalizeReturnValue(returns, fn(...wrapCallbacks(callArgs, callbackDefs, callbacks)))
   }
 
   let closed = false
   function close() {
-    if (closed) return  // idempotent: safe to call after `using` already disposed
+    if (closed) return // idempotent: safe to call after `using` already disposed
     closed = true
-    callbacks.close(reg => {
-      try { getKoffi().unregister(reg) } catch { /* already gone */ }
+    callbacks.close((reg) => {
+      try {
+        getKoffi().unregister(reg)
+      } catch {
+        /* already gone */
+      }
     })
     const maybeLib = lib as unknown as { unload?: () => void }
     if (typeof maybeLib.unload === 'function') maybeLib.unload()
@@ -277,7 +287,9 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
     symbols: symbols as InferLibrary<S>['symbols'],
     close,
     [Symbol.dispose]: close,
-    [Symbol.asyncDispose]() { return Promise.resolve(close()) },
+    [Symbol.asyncDispose]() {
+      return Promise.resolve(close())
+    },
   }
 }
 

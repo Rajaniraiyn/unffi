@@ -13,5 +13,8 @@ export const securitySchema = {
 } as const satisfies SymbolsSchema
 
 export async function openSecurity(pathOverride?: string): Promise<InferLibrary<typeof securitySchema>> {
-  return dlopen(resolveBindingLibraryPathSync(securityLibraryPaths, { platform: 'darwin', pathOverride }), securitySchema)
+  return dlopen(
+    resolveBindingLibraryPathSync(securityLibraryPaths, { platform: 'darwin', pathOverride }),
+    securitySchema,
+  )
 }

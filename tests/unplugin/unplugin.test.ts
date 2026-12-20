@@ -38,15 +38,22 @@ describe('unffi unplugin integration', () => {
     try {
       const header = resolve(dir, 'fixture.h')
       writeFileSync(header, 'int first(void);')
-      const plugin = unplugin.raw({
-        entries: [{ name: 'fixture', header, libraryNames: ['libfixture.so'] }],
-      }, { framework: 'vite' }) as {
+      const plugin = unplugin.raw(
+        {
+          entries: [{ name: 'fixture', header, libraryNames: ['libfixture.so'] }],
+        },
+        { framework: 'vite' },
+      ) as {
         load(id: string): string
         watchChange(id: string, change: { event: 'update' }): void
       }
       const id = '\0unffi:bindings:fixture'
       const watched = new Set<string>()
-      const context = { addWatchFile(file: string) { watched.add(file) } }
+      const context = {
+        addWatchFile(file: string) {
+          watched.add(file)
+        },
+      }
       const load = () => plugin.load.call(context, id)
       expect(await load()).toContain('first:')
       expect(watched.has(header)).toBe(true)

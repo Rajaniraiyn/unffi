@@ -3,7 +3,7 @@ import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
 import { dlopen, t } from '../src/adapters/bun.js'
 import type { CType } from '../src/types.js'
 
-const IS_BUN  = 'Bun'  in globalThis
+const IS_BUN = 'Bun' in globalThis
 const IS_DENO = 'Deno' in globalThis
 const IS_NODE = !IS_BUN && !IS_DENO
 
@@ -17,68 +17,74 @@ function runtimeCType(kind: string): CType<unknown> {
 
 function openLib() {
   return dlopen(LIB, {
-    add_i8:       { args: [t.i8,     t.i8     ], returns: t.i8      },
-    add_i16:      { args: [t.i16,    t.i16    ], returns: t.i16     },
-    add_i32:      { args: [t.i32,    t.i32    ], returns: t.i32     },
-    add_i64:      { args: [t.i64,    t.i64    ], returns: t.i64     },
-    add_u8:       { args: [t.u8,     t.u8     ], returns: t.u8      },
-    add_u16:      { args: [t.u16,    t.u16    ], returns: t.u16     },
-    add_u32:      { args: [t.u32,    t.u32    ], returns: t.u32     },
-    add_u64:      { args: [t.u64,    t.u64    ], returns: t.u64     },
-    add_f32:      { args: [t.f32,    t.f32    ], returns: t.f32     },
-    add_f64:      { args: [t.f64,    t.f64    ], returns: t.f64     },
-    identity_i32: { args: [t.i32              ], returns: t.i32     },
-    identity_i64: { args: [t.i64              ], returns: t.i64     },
-    identity_f64: { args: [t.f64              ], returns: t.f64     },
-    gt_i32:       { args: [t.i32,    t.i32    ], returns: t.bool    },
-    noop:         { args: [                   ], returns: t.void    },
-    greet:        { args: [t.cstring          ], returns: t.cstring },
-    sum_i32:      { args: [t.buffer, t.i32    ], returns: t.i32     },
-    apply:        { args: [t.fn([t.i32], t.i32), t.i32], returns: t.i32 },
-    reduce_i32:   { args: [t.buffer, t.i32, t.i32, t.fn([t.i32, t.i32], t.i32)], returns: t.i32 },
-    sort_i32:     { args: [t.buffer, t.i32, t.fn([t.i32, t.i32], t.i32)], returns: t.void },
+    add_i8: { args: [t.i8, t.i8], returns: t.i8 },
+    add_i16: { args: [t.i16, t.i16], returns: t.i16 },
+    add_i32: { args: [t.i32, t.i32], returns: t.i32 },
+    add_i64: { args: [t.i64, t.i64], returns: t.i64 },
+    add_u8: { args: [t.u8, t.u8], returns: t.u8 },
+    add_u16: { args: [t.u16, t.u16], returns: t.u16 },
+    add_u32: { args: [t.u32, t.u32], returns: t.u32 },
+    add_u64: { args: [t.u64, t.u64], returns: t.u64 },
+    add_f32: { args: [t.f32, t.f32], returns: t.f32 },
+    add_f64: { args: [t.f64, t.f64], returns: t.f64 },
+    identity_i32: { args: [t.i32], returns: t.i32 },
+    identity_i64: { args: [t.i64], returns: t.i64 },
+    identity_f64: { args: [t.f64], returns: t.f64 },
+    gt_i32: { args: [t.i32, t.i32], returns: t.bool },
+    noop: { args: [], returns: t.void },
+    greet: { args: [t.cstring], returns: t.cstring },
+    sum_i32: { args: [t.buffer, t.i32], returns: t.i32 },
+    apply: { args: [t.fn([t.i32], t.i32), t.i32], returns: t.i32 },
+    reduce_i32: { args: [t.buffer, t.i32, t.i32, t.fn([t.i32, t.i32], t.i32)], returns: t.i32 },
+    sort_i32: { args: [t.buffer, t.i32, t.fn([t.i32, t.i32], t.i32)], returns: t.void },
     with_message: { args: [t.fn([t.cstring], t.void), t.cstring], returns: t.void },
   })
 }
 
-beforeAll(() => { lib = openLib() })
-afterAll(()  => lib.close())
+beforeAll(() => {
+  lib = openLib()
+})
+afterAll(() => lib.close())
 
 describe('void', () => {
   test('noop() returns undefined', () => expect(lib.symbols.noop()).toBeUndefined())
 })
 
 describe('i32', () => {
-  test('add_i32(10, 20) === 30',   () => expect(lib.symbols.add_i32(10, 20)).toBe(30))
-  test('add_i32(-5, 5) === 0',     () => expect(lib.symbols.add_i32(-5, 5)).toBe(0))
-  test('INT32_MAX roundtrip',      () => expect(lib.symbols.identity_i32(2147483647)).toBe(2147483647))
-  test('INT32_MIN roundtrip',      () => expect(lib.symbols.identity_i32(-2147483648)).toBe(-2147483648))
+  test('add_i32(10, 20) === 30', () => expect(lib.symbols.add_i32(10, 20)).toBe(30))
+  test('add_i32(-5, 5) === 0', () => expect(lib.symbols.add_i32(-5, 5)).toBe(0))
+  test('INT32_MAX roundtrip', () => expect(lib.symbols.identity_i32(2147483647)).toBe(2147483647))
+  test('INT32_MIN roundtrip', () => expect(lib.symbols.identity_i32(-2147483648)).toBe(-2147483648))
 })
 
 describe('i64 → BigInt', () => {
-  test('add_i64(1n, 2n) === 3n',   () => expect(lib.symbols.add_i64(1n, 2n)).toBe(3n))
-  test('INT64_MAX roundtrip',      () => expect(lib.symbols.identity_i64(9223372036854775807n)).toBe(9223372036854775807n))
-  test('INT64_MIN roundtrip',      () => expect(lib.symbols.identity_i64(-9223372036854775808n)).toBe(-9223372036854775808n))
+  test('add_i64(1n, 2n) === 3n', () => expect(lib.symbols.add_i64(1n, 2n)).toBe(3n))
+  test('INT64_MAX roundtrip', () =>
+    expect(lib.symbols.identity_i64(9223372036854775807n)).toBe(9223372036854775807n))
+  test('INT64_MIN roundtrip', () =>
+    expect(lib.symbols.identity_i64(-9223372036854775808n)).toBe(-9223372036854775808n))
 })
 
 describe('u32', () => {
-  test('add_u32(1, 2) === 3',       () => expect(lib.symbols.add_u32(1, 2)).toBe(3))
-  test('add_u32 near UINT32_MAX',   () => expect(lib.symbols.add_u32(0xFFFFFFFE, 1)).toBe(0xFFFFFFFF))
+  test('add_u32(1, 2) === 3', () => expect(lib.symbols.add_u32(1, 2)).toBe(3))
+  test('add_u32 near UINT32_MAX', () => expect(lib.symbols.add_u32(0xfffffffe, 1)).toBe(0xffffffff))
 })
 
 describe('u64 → BigInt', () => {
-  test('add_u64(1n, 2n) === 3n',   () => expect(lib.symbols.add_u64(1n, 2n)).toBe(3n))
-  test('UINT64_MAX roundtrip',     () => expect(lib.symbols.add_u64(18446744073709551614n, 1n)).toBe(18446744073709551615n))
+  test('add_u64(1n, 2n) === 3n', () => expect(lib.symbols.add_u64(1n, 2n)).toBe(3n))
+  test('UINT64_MAX roundtrip', () =>
+    expect(lib.symbols.add_u64(18446744073709551614n, 1n)).toBe(18446744073709551615n))
 })
 
 describe('f64', () => {
-  test('add_f64(1.5, 2.5) === 4.0',         () => expect(lib.symbols.add_f64(1.5, 2.5)).toBe(4.0))
+  test('add_f64(1.5, 2.5) === 4.0', () => expect(lib.symbols.add_f64(1.5, 2.5)).toBe(4.0))
   test('identity_f64(Math.PI) === Math.PI', () => expect(lib.symbols.identity_f64(Math.PI)).toBe(Math.PI))
-  test('identity_f64(Number.EPSILON)',      () => expect(lib.symbols.identity_f64(Number.EPSILON)).toBe(Number.EPSILON))
+  test('identity_f64(Number.EPSILON)', () =>
+    expect(lib.symbols.identity_f64(Number.EPSILON)).toBe(Number.EPSILON))
 })
 
 describe('bool', () => {
-  test('gt_i32(5, 3) === true',  () => expect(lib.symbols.gt_i32(5, 3)).toBe(true))
+  test('gt_i32(5, 3) === true', () => expect(lib.symbols.gt_i32(5, 3)).toBe(true))
   test('gt_i32(3, 5) === false', () => expect(lib.symbols.gt_i32(3, 5)).toBe(false))
   test('gt_i32(4, 4) === false', () => expect(lib.symbols.gt_i32(4, 4)).toBe(false))
 })
@@ -104,10 +110,13 @@ describe('buffer', () => {
 
 describe('callbacks: apply', () => {
   test('apply(x => x * 2, 5) === 10', () => expect(lib.symbols.apply((x: number) => x * 2, 5)).toBe(10))
-  test('apply(x => x + 1, 0) === 1',  () => expect(lib.symbols.apply((x: number) => x + 1, 0)).toBe(1))
+  test('apply(x => x + 1, 0) === 1', () => expect(lib.symbols.apply((x: number) => x + 1, 0)).toBe(1))
   test('captures JS closure', () => {
     let captured = 0
-    lib.symbols.apply((x: number) => { captured = x; return x }, 42)
+    lib.symbols.apply((x: number) => {
+      captured = x
+      return x
+    }, 42)
     expect(captured).toBe(42)
   })
 })
@@ -139,7 +148,9 @@ describe('callbacks: sort', () => {
 describe('callbacks: cstring through callback (normalised)', () => {
   test('with_message("hello") → callback receives "hello"', () => {
     let received: string | null = null
-    lib.symbols.with_message((msg: string) => { received = msg }, 'hello')
+    lib.symbols.with_message((msg: string) => {
+      received = msg
+    }, 'hello')
     expect(received as unknown as string).toBe('hello')
   })
 })
@@ -154,8 +165,16 @@ describe('async: true', () => {
 })
 
 describe('Disposable', () => {
-  test('has Symbol.dispose',       () => { const l = openLib(); expect(typeof l[Symbol.dispose]).toBe('function'); l.close() })
-  test('has Symbol.asyncDispose',  () => { const l = openLib(); expect(typeof l[Symbol.asyncDispose]).toBe('function'); l.close() })
+  test('has Symbol.dispose', () => {
+    const l = openLib()
+    expect(typeof l[Symbol.dispose]).toBe('function')
+    l.close()
+  })
+  test('has Symbol.asyncDispose', () => {
+    const l = openLib()
+    expect(typeof l[Symbol.asyncDispose]).toBe('function')
+    l.close()
+  })
   test('using disposes at block end', () => {
     using l = openLib()
     expect(l.symbols.add_i32(1, 1)).toBe(2)
@@ -180,13 +199,22 @@ describe('Disposable', () => {
 
 describe('wrong-platform type → helpful error', () => {
   test('deno:usize on non-Deno throws with Deno guidance', () => {
-    if (!IS_DENO) expect(() => dlopen(LIB, { fn: { args: [runtimeCType('deno:usize')], returns: t.void } })).toThrow('Deno')
+    if (!IS_DENO)
+      expect(() => dlopen(LIB, { fn: { args: [runtimeCType('deno:usize')], returns: t.void } })).toThrow(
+        'Deno',
+      )
   })
   test('koffi:str16 on non-Node throws with koffi guidance', () => {
-    if (!IS_NODE) expect(() => dlopen(LIB, { fn: { args: [runtimeCType('koffi:str16')], returns: t.void } })).toThrow('koffi')
+    if (!IS_NODE)
+      expect(() => dlopen(LIB, { fn: { args: [runtimeCType('koffi:str16')], returns: t.void } })).toThrow(
+        'koffi',
+      )
   })
   test('bun:i64_fast on non-Bun throws with Bun guidance', () => {
-    if (!IS_BUN) expect(() => dlopen(LIB, { fn: { args: [runtimeCType('bun:i64_fast')], returns: t.void } })).toThrow('Bun')
+    if (!IS_BUN)
+      expect(() => dlopen(LIB, { fn: { args: [runtimeCType('bun:i64_fast')], returns: t.void } })).toThrow(
+        'Bun',
+      )
   })
 })
 

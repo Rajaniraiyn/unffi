@@ -11,5 +11,8 @@ export const libcLibraryPaths = {
 export const libcSchema = posixSchema
 
 export async function openLibc(pathOverride?: string): Promise<InferLibrary<typeof libcSchema>> {
-  return dlopen(resolveBindingLibraryPathSync(libcLibraryPaths, { platform: 'linux', pathOverride }), libcSchema)
+  return dlopen(
+    resolveBindingLibraryPathSync(libcLibraryPaths, { platform: 'linux', pathOverride }),
+    libcSchema,
+  )
 }

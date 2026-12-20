@@ -1,10 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import {
-  macosLibraryPaths,
-  openCoreFoundation,
-  openLibSystem,
-} from '../src/macos.js'
+import { macosLibraryPaths, openCoreFoundation, openLibSystem } from '../src/macos.js'
 
 const isMacOS = process.platform === 'darwin'
 const runOnMacOS = isMacOS ? test : test.skip

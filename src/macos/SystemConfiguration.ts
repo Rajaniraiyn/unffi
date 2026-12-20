@@ -12,6 +12,11 @@ export const systemConfigurationSchema = {
   SCDynamicStoreCopyProxies: { args: [], returns: t.pointer },
 } as const satisfies SymbolsSchema
 
-export async function openSystemConfiguration(pathOverride?: string): Promise<InferLibrary<typeof systemConfigurationSchema>> {
-  return dlopen(resolveBindingLibraryPathSync(systemConfigurationLibraryPaths, { platform: 'darwin', pathOverride }), systemConfigurationSchema)
+export async function openSystemConfiguration(
+  pathOverride?: string,
+): Promise<InferLibrary<typeof systemConfigurationSchema>> {
+  return dlopen(
+    resolveBindingLibraryPathSync(systemConfigurationLibraryPaths, { platform: 'darwin', pathOverride }),
+    systemConfigurationSchema,
+  )
 }

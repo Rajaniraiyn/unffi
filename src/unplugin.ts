@@ -33,10 +33,14 @@ export function resolveVirtualBindingId(id: string): string | null {
   return null
 }
 
-export function generateBindingModule(entry: UnffiBindingEntry, options: Pick<UnffiPluginOptions, 'clangPath'> = {}): string {
+export function generateBindingModule(
+  entry: UnffiBindingEntry,
+  options: Pick<UnffiPluginOptions, 'clangPath'> = {},
+): string {
   const header: HeaderSource = {
     path: entry.header,
-    language: entry.language ?? (entry.header.endsWith('.hpp') || entry.header.endsWith('.hxx') ? 'c++' : 'c'),
+    language:
+      entry.language ?? (entry.header.endsWith('.hpp') || entry.header.endsWith('.hxx') ? 'c++' : 'c'),
     ...(entry.includeDirs !== undefined && { includeDirs: entry.includeDirs }),
     ...(entry.defines !== undefined && { defines: entry.defines }),
   }
@@ -44,21 +48,24 @@ export function generateBindingModule(entry: UnffiBindingEntry, options: Pick<Un
     platform: entry.platform ?? 'portable',
     ...(options.clangPath !== undefined && { clangPath: options.clangPath }),
   })
-  const errors = parsed.diagnostics.filter(item => item.level === 'error')
-  if (errors.length > 0) throw new Error(errors.map(item => item.message).join('\n'))
+  const errors = parsed.diagnostics.filter((item) => item.level === 'error')
+  if (errors.length > 0) throw new Error(errors.map((item) => item.message).join('\n'))
 
-  return generateLibraryModule({
-    name: entry.name,
-    platform: entry.platform ?? 'portable',
-    header,
-    libraryNames: entry.libraryNames,
-    ...(entry.env !== undefined && { env: entry.env }),
-    declarations: parsed.declarations,
-  }, { importPrefix: 'unffi', format: 'javascript' })
+  return generateLibraryModule(
+    {
+      name: entry.name,
+      platform: entry.platform ?? 'portable',
+      header,
+      libraryNames: entry.libraryNames,
+      ...(entry.env !== undefined && { env: entry.env }),
+      declarations: parsed.declarations,
+    },
+    { importPrefix: 'unffi', format: 'javascript' },
+  )
 }
 
 export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
-  const entries = new Map(options.entries.map(entry => [entry.name, entry]))
+  const entries = new Map(options.entries.map((entry) => [entry.name, entry]))
   const generated = new Map<string, string>()
 
   return {

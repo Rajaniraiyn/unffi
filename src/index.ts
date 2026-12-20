@@ -3,7 +3,14 @@
 export { t } from './types.js'
 export type { CType, CCallback, CTypeKind, CoreT, Ptr, InferCType, InferTuple } from './types.js'
 export { defineSchema, pickSymbols } from './types.js'
-export type { InferArgs, InferResult, SymbolDef, SymbolsSchema, InferLibrary, InferSymbolFn } from './define.js'
+export type {
+  InferArgs,
+  InferResult,
+  SymbolDef,
+  SymbolsSchema,
+  InferLibrary,
+  InferSymbolFn,
+} from './define.js'
 
 import type { SymbolsSchema, InferLibrary } from './define.js'
 
