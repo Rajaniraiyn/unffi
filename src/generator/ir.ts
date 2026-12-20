@@ -22,6 +22,8 @@ export interface AbiType {
 export interface FunctionBinding {
   readonly kind: 'function'
   readonly name: string
+  /** UTF-8 byte offset of the identifier, when reported by Clang. */
+  readonly byteOffset?: number
   readonly symbol: string
   readonly returns: AbiType
   readonly args: readonly AbiParameter[]
