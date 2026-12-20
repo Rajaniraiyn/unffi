@@ -127,6 +127,10 @@
     "./unplugin": {
       "types": "./dist/unplugin.d.ts",
       "default": "./dist/unplugin.js"
+    },
+    "./generator": {
+      "types": "./dist/generator/direct.d.ts",
+      "default": "./dist/generator/direct.js"
     }
   },
   "files": [
@@ -191,5 +195,28 @@
   "homepage": "https://github.com/Rajaniraiyn/unffi#readme",
   "bugs": {
     "url": "https://github.com/Rajaniraiyn/unffi/issues"
+  },
+  "dependencies": {
+    "knitwork": "^1.3.0",
+    "vscode-jsonrpc": "^10.0.2"
+  },
+  "typescript": {
+    "contentMapper": {
+      "exec": [
+        "node",
+        "dist/mapper.js"
+      ],
+      "compilerOptions": [],
+      "extensions": [
+        ".c",
+        ".h",
+        ".cc",
+        ".cpp",
+        ".cxx",
+        ".hh",
+        ".hpp",
+        ".hxx"
+      ]
+    }
   }
 }
