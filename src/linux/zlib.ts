@@ -11,5 +11,8 @@ export const zlibLibraryPaths = {
 } as const
 
 export async function openZlib(pathOverride?: string): Promise<InferLibrary<typeof zlibSchema>> {
-  return dlopen(resolveBindingLibraryPathSync(zlibLibraryPaths, { platform: 'linux', pathOverride }), zlibSchema)
+  return dlopen(
+    resolveBindingLibraryPathSync(zlibLibraryPaths, { platform: 'linux', pathOverride }),
+    zlibSchema,
+  )
 }

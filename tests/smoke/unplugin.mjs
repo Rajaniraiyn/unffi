@@ -8,11 +8,14 @@ const dir = mkdtempSync(resolve('tests/smoke/bundle-'))
 try {
   const header = resolve(dir, 'math.h')
   const entry = resolve(dir, 'entry.js')
-  writeFileSync(header, `#include <stdint.h>
+  writeFileSync(
+    header,
+    `#include <stdint.h>
     typedef int32_t value_t;
     typedef value_t (*transform)(value_t);
     value_t apply(transform fn, value_t x);
-    int add_i32(int a, int b);`)
+    int add_i32(int a, int b);`,
+  )
   writeFileSync(entry, "export * from 'virtual:unffi/bindings/math'")
   const { outputs } = await Bun.build({
     target: 'bun',
@@ -26,7 +29,10 @@ try {
   const lib = await openMath()
   try {
     assert.equal(lib.symbols.add_i32(20, 22), 42)
-    assert.equal(lib.symbols.apply(x => x * 2, 21), 42)
+    assert.equal(
+      lib.symbols.apply((x) => x * 2, 21),
+      42,
+    )
   } finally {
     lib.close()
   }

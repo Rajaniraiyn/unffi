@@ -17,5 +17,8 @@ export const winmmLibraryPaths = {
 } as const
 
 export async function openWinmm(pathOverride?: string): Promise<InferLibrary<typeof winmmSchema>> {
-  return dlopen(resolveBindingLibraryPathSync(winmmLibraryPaths, { platform: 'win32', pathOverride }), winmmSchema)
+  return dlopen(
+    resolveBindingLibraryPathSync(winmmLibraryPaths, { platform: 'win32', pathOverride }),
+    winmmSchema,
+  )
 }

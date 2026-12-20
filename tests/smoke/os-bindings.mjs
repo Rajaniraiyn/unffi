@@ -12,11 +12,7 @@ if (!['linux', 'macos', 'windows'].includes(target)) {
 if (target === 'linux') {
   assert.equal(process.platform, 'linux')
 
-  const {
-    linuxLibraryPaths,
-    openLibc,
-    openLibm,
-  } = await import('../../dist/linux.js')
+  const { linuxLibraryPaths, openLibc, openLibm } = await import('../../dist/linux.js')
 
   const libc = await openLibc()
   try {
@@ -54,11 +50,7 @@ if (target === 'linux') {
 if (target === 'macos') {
   assert.equal(process.platform, 'darwin')
 
-  const {
-    macosLibraryPaths,
-    openCoreFoundation,
-    openLibSystem,
-  } = await import('../../dist/macos.js')
+  const { macosLibraryPaths, openCoreFoundation, openLibSystem } = await import('../../dist/macos.js')
 
   const libSystem = await openLibSystem()
   try {
@@ -99,11 +91,7 @@ if (target === 'macos') {
 if (target === 'windows') {
   assert.equal(process.platform, 'win32')
 
-  const {
-    openKernel32,
-    openWinmm,
-    windowsLibraryPaths,
-  } = await import('../../dist/windows.js')
+  const { openKernel32, openWinmm, windowsLibraryPaths } = await import('../../dist/windows.js')
 
   const winmm = await openWinmm()
   try {
@@ -140,7 +128,6 @@ if (target === 'windows') {
     restoreEnv('UNFFI_KERNEL32_PATH', original)
   }
 }
-
 
 function restoreEnv(name, value) {
   if (value === undefined) {

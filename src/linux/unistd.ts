@@ -23,5 +23,8 @@ export const unistdSchema = {
 } as const satisfies SymbolsSchema
 
 export async function openUnistd(pathOverride?: string): Promise<InferLibrary<typeof unistdSchema>> {
-  return dlopen(resolveBindingLibraryPathSync(unistdLibraryPaths, { platform: 'linux', pathOverride }), unistdSchema)
+  return dlopen(
+    resolveBindingLibraryPathSync(unistdLibraryPaths, { platform: 'linux', pathOverride }),
+    unistdSchema,
+  )
 }

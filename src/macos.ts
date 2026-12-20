@@ -12,16 +12,11 @@ interface MacOSLibraryPathSet {
 export const macosLibraryPaths = {
   libSystem: {
     env: 'UNFFI_LIBSYSTEM_PATH',
-    candidates: [
-      '/usr/lib/libSystem.B.dylib',
-      'libSystem.B.dylib',
-    ],
+    candidates: ['/usr/lib/libSystem.B.dylib', 'libSystem.B.dylib'],
   },
   coreFoundation: {
     env: 'UNFFI_COREFOUNDATION_PATH',
-    candidates: [
-      '/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation',
-    ],
+    candidates: ['/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation'],
   },
 } as const satisfies Record<string, MacOSLibraryPathSet>
 
@@ -29,12 +24,19 @@ export const macosLibSystemSchema = libSystemSchema
 
 export const macosCoreFoundationSchema = coreFoundationSchema
 
-export async function openLibSystem(pathOverride?: string): Promise<InferLibrary<typeof macosLibSystemSchema>> {
+export async function openLibSystem(
+  pathOverride?: string,
+): Promise<InferLibrary<typeof macosLibSystemSchema>> {
   return dlopen(resolveMacOSLibraryPath(macosLibraryPaths.libSystem, pathOverride), macosLibSystemSchema)
 }
 
-export async function openCoreFoundation(pathOverride?: string): Promise<InferLibrary<typeof macosCoreFoundationSchema>> {
-  return dlopen(resolveMacOSLibraryPath(macosLibraryPaths.coreFoundation, pathOverride), macosCoreFoundationSchema)
+export async function openCoreFoundation(
+  pathOverride?: string,
+): Promise<InferLibrary<typeof macosCoreFoundationSchema>> {
+  return dlopen(
+    resolveMacOSLibraryPath(macosLibraryPaths.coreFoundation, pathOverride),
+    macosCoreFoundationSchema,
+  )
 }
 
 function resolveMacOSLibraryPath(paths: MacOSLibraryPathSet, pathOverride?: string): string {

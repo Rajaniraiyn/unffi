@@ -27,7 +27,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
   if (!resolvedPath.endsWith('.node')) {
     throw new Error(
       `[unffi/napi] NAPI adapter only supports .node files. Got: "${resolvedPath}".\n` +
-      '  Use the node/deno adapter for .so / .dylib shared libraries.',
+        '  Use the node/deno adapter for .so / .dylib shared libraries.',
     )
   }
 
@@ -39,14 +39,13 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
     if (IS_DENO) {
       throw new Error(
         `[unffi/napi] Failed to load native addon "${resolvedPath}".\n` +
-        '  Deno requires --allow-ffi to load .node native addons.\n' +
-        '  Run with: deno run --allow-ffi <script>\n' +
-        `  ${msg}`,
+          '  Deno requires --allow-ffi to load .node native addons.\n' +
+          '  Run with: deno run --allow-ffi <script>\n' +
+          `  ${msg}`,
+        { cause: e },
       )
     }
-    throw new Error(
-      `[unffi/napi] Failed to load native addon "${resolvedPath}".\n  ${msg}`,
-    )
+    throw new Error(`[unffi/napi] Failed to load native addon "${resolvedPath}".\n  ${msg}`, { cause: e })
   }
 
   const symbols: Record<string, (...args: unknown[]) => unknown> = {}
@@ -56,10 +55,12 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
     if (typeof fn !== 'function') {
       throw new Error(
         `[unffi/napi] Symbol "${name}" not found or not a function in "${resolvedPath}".\n` +
-        `  Available exports: ${Object.keys(addon).join(', ') || '(none)'}`,
+          `  Available exports: ${Object.keys(addon).join(', ') || '(none)'}`,
       )
     }
-    symbols[name] = def.async ? async (...args: unknown[]) => fn(...args) : fn as (...args: unknown[]) => unknown
+    symbols[name] = def.async
+      ? async (...args: unknown[]) => fn(...args)
+      : (fn as (...args: unknown[]) => unknown)
   }
 
   function close() {}
@@ -68,6 +69,8 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
     symbols: symbols as InferLibrary<S>['symbols'],
     close,
     [Symbol.dispose]: close,
-    [Symbol.asyncDispose]() { return Promise.resolve(close()) },
+    [Symbol.asyncDispose]() {
+      return Promise.resolve(close())
+    },
   }
 }

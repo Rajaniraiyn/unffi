@@ -11,5 +11,8 @@ export const sqlite3LibraryPaths = {
 } as const
 
 export async function openSQLite3(pathOverride?: string): Promise<InferLibrary<typeof sqlite3Schema>> {
-  return dlopen(resolveBindingLibraryPathSync(sqlite3LibraryPaths, { platform: 'linux', pathOverride }), sqlite3Schema)
+  return dlopen(
+    resolveBindingLibraryPathSync(sqlite3LibraryPaths, { platform: 'linux', pathOverride }),
+    sqlite3Schema,
+  )
 }

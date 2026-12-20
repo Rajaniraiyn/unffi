@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import {
-  openKernel32,
-  windowsLibraryPaths,
-} from '../src/windows.js'
+import { openKernel32, windowsLibraryPaths } from '../src/windows.js'
 
 const isWindows = process.platform === 'win32'
 const runOnWindows = isWindows ? test : test.skip

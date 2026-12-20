@@ -11,5 +11,8 @@ export const libSystemLibraryPaths = {
 export const libSystemSchema = posixSchema
 
 export async function openLibSystem(pathOverride?: string): Promise<InferLibrary<typeof libSystemSchema>> {
-  return dlopen(resolveBindingLibraryPathSync(libSystemLibraryPaths, { platform: 'darwin', pathOverride }), libSystemSchema)
+  return dlopen(
+    resolveBindingLibraryPathSync(libSystemLibraryPaths, { platform: 'darwin', pathOverride }),
+    libSystemSchema,
+  )
 }

@@ -7,7 +7,11 @@ UnFFI can generate binding modules from project-local `.h` and `.hpp` files. The
 
 ## Bundler plugin
 
-Use `unffi/unplugin` when a bundled app needs generated bindings as virtual modules.
+Install Clang and the optional bundler peer to generate virtual modules. Applications that only call native libraries can omit both.
+
+```sh
+bun add -d 'unplugin@^3.8.0'
+```
 
 ```ts title="vite.config.ts"
 import { vite as unffi } from 'unffi/unplugin'
