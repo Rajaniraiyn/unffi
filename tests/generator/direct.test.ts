@@ -24,7 +24,7 @@ test('infers writable and numeric views without turning opaque handles into arra
     'args:[t.bytes,t.cstring,t.view<Float64Array>(),t.pointer,t.pointer]',
   )
   expect(text.replace(/\s+/g, '')).toContain('lookup:{args:[t.i32],returns:t.pointer}')
-  expect(text).toContain('export const open = createOpener(schema, dlopen,')
+  expect(text).toContain('const symbols = await bindModule(schema, dlopen,')
 })
 
 test('expanded identifiers use whole-token spans, while macro arguments retain exact spans', () => {

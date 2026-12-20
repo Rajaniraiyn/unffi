@@ -17,10 +17,9 @@ export const metadata = {
 }
 
 const examples = {
-  'math.c': `import { open } from './math.c' with { type: 'ffi' }
+  'math.c': `import { add } from './math.c' with { type: 'ffi' }
 
-using math = open()
-console.log(math.symbols.add(20, 22)) // 42`,
+console.log(add(20, 22)) // 42`,
   Linux: `import { openLibm } from 'unffi/linux/libm'
 
 await using lib = await openLibm()

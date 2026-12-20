@@ -85,6 +85,6 @@ test('direct imports can be disabled and handle Rollup 5 attribute IDs', () => {
   expect(loader(false).load.call(context, header)).toBeNull()
   expect(loader(true).load.call(context, attributed('text'))).toBeNull()
   const result = loader(true).load.call(context, attributed('ffi'))!
-  expect(result.code).toContain('export const schema')
+  expect(result.code).toContain('export const getpid = symbols.getpid')
   expect(result.map.sources).toEqual([header])
 })

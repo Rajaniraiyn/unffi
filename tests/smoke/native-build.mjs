@@ -12,7 +12,10 @@ try {
   mkdirSync(src)
   mkdirSync(run)
   const write = (name, text) => writeFileSync(resolve(src, name), text)
-  write('math.c', '#ifndef OFFSET\n#error Missing define\n#endif\nint add(int x){return x+OFFSET;}')
+  write(
+    'math.c',
+    '#ifndef OFFSET\n#error Missing define\n#endif\nint add(int x){return x+OFFSET;} int delete(int x){return x;} int schema(int x){return x;}',
+  )
   write('more.cpp', 'extern "C" int twice(int x){return x*2;}')
   write('subtract.h', 'int sub(int x);')
   write('subtract.rs', '#[no_mangle] pub extern "C" fn sub(x:i32)->i32{x-1}')
@@ -21,15 +24,11 @@ try {
   write(
     'main.ts',
     `
-import {open as fromC} from './math.c' with {type:'ffi'}
-import {open as fromCpp} from './more.cpp' with {type:'ffi'}
-import {open as fromRust} from './subtract.h' with {type:'ffi'}
-import {open as fromZig} from './square.h' with {type:'ffi'}
-using c=fromC()
-using cpp=fromCpp()
-using rust=fromRust()
-using zig=fromZig()
-console.log(c.symbols.add(40),cpp.symbols.twice(21),rust.symbols.sub(43),zig.symbols.square(7))`,
+import {add,delete as del,schema} from './math.c' with {type:'ffi'}
+import {twice} from './more.cpp' with {type:'ffi'}
+import {sub} from './subtract.h' with {type:'ffi'}
+import {square} from './square.h' with {type:'ffi'}
+console.log(del(schema(add(40))),twice(21),sub(43),square(7))`,
   )
   const outfile = resolve(dir, 'app')
   const outdir = resolve(dir, 'dist')

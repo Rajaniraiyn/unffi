@@ -17,10 +17,9 @@ int add(int a, int b) { return a + b; }
 ```
 
 ```ts title="main.ts"
-import { open } from './math.c' with { type: 'ffi' }
+import { add } from './math.c' with { type: 'ffi' }
 
-using math = open()
-console.log(math.symbols.add(20, 22))
+console.log(add(20, 22))
 ```
 
 ```ts title="build.ts"
@@ -55,13 +54,13 @@ TypeScript 7.1 [content mappers](https://www.typescriptlang.org/docs/handbook/co
     "strict": true,
     "noEmit": true
   },
-  "contentMappers": [{ "package": "unffi", "options": { "compile": true } }]
+  "contentMappers": [{ "package": "unffi" }]
 }
 ```
 
 Run `bun check --runExternalCode` in a trusted workspace. In VS Code, use TypeScript 7.1 or later and enable external code for the workspace. Hover over `add` to see its signature or use Go to Definition to open `math.c`.
 
-The mapper never builds or runs your native source. Its `compile` setting tells TypeScript that `open()` takes no path. Omit it for a prebuilt library.
+The mapper reads declarations only. The same types work with compiled and prebuilt libraries.
 
 <Accordions>
 <Accordion title="Extensions, include paths and defines">
@@ -119,10 +118,15 @@ ship the shared library with the JS file. For esbuild use `outdir` and `write: t
 
 See [bundler plugins](/docs/guides/plugins) for virtual modules and custom builds.
 
+## Library lifetime
+
+The first import opens the library and resolves all functions declared in the file. Import individual functions or use `import * as math` and call `math.add(20, 22)`. Both share the same module. A missing symbol fails the import.
+
+Keep the module loaded for as long as its functions are in use. For a custom path, a subset of symbols or deterministic cleanup, use [`await using` with `dlopen`](/docs/guides/lifecycle).
+
 ## Open an existing library
 
-A direct import describes the C ABI. Compile the shared library separately and pass
-its path to `open`. The file can be a header or a source file containing definitions.
+The loaders look for a library with the same base name as the imported file. Place `math.so` (Linux), `math.dylib` (macOS) or `math.dll` (Windows) beside `math.c` or `math.h`. For an uncompiled bundle, place the library beside the output module.
 
 ```c title="math.c"
 int add(int a, int b) { return a + b; }
@@ -136,12 +140,11 @@ zig cc -shared -fPIC math.c -o math.so
 ```
 
 ```ts title="main.ts"
-import { open } from './math.c' with { type: 'ffi' }
+import { add, scale } from './math.c' with { type: 'ffi' }
 
-await using math = await open('./math')
 const values = new Float64Array([1, 2, 3])
-math.symbols.scale(values, values.length)
-console.log(values[1], math.symbols.add(20, 22)) // 4 42
+scale(values, values.length)
+console.log(values[1], add(20, 22)) // 4 42
 ```
 
 Use the Bun or Node 26 loader to supply the binding at runtime.

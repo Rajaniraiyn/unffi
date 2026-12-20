@@ -1,10 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { suffix } from 'bun:ffi'
 import { bun } from 'unffi/unplugin'
 
 const dir = mkdtempSync(resolve('tests/smoke/native-'))
 try {
+  for (const name of ['math', 'more'])
+    copyFileSync('.fixtures/math.' + suffix, resolve(dir, name + '.' + suffix))
   const entry = resolve(dir, 'main.mjs')
   writeFileSync(
     resolve(dir, 'math.h'),
@@ -16,16 +19,16 @@ try {
   writeFileSync(
     entry,
     `
- import {open} from './math.h' with {type:'ffi'}
- import {open as openMore} from './more.c' with {type:'ffi'}
+ import {add_i32, sort_i32} from './math.h' with {type:'ffi'}
+ import * as more from './more.c' with {type:'ffi'}
  import assert from 'node:assert/strict'
- using math=open('./.fixtures/math')
- assert.equal(math.symbols.add_i32(20,22),42)
+
+ assert.equal(add_i32(20,22),42)
  const input=new Int32Array([99,3,1,2,100])
- math.symbols.sort_i32(input.subarray(1,4),3,(a,b)=>a-b)
+ sort_i32(input.subarray(1,4),3,(a,b)=>a-b)
  assert.deepEqual(input,new Int32Array([99,1,2,3,100]))
- await using more=await openMore('./.fixtures/math')
- assert.equal(more.symbols.identity_i32(42),42)
+
+ assert.equal(more.identity_i32(42),42)
  `,
   )
   const flags = ['--preload', 'unffi/register', entry]
@@ -44,13 +47,13 @@ try {
   // A prebuilt module does not require a runtime loader or Clang in Deno.
   const deno = resolve(dir, 'deno.mjs')
   const { loadSource } = await import('unffi/generator')
+  writeFileSync(resolve(dir, 'generated.mjs'), loadSource(resolve(dir, 'math.h')).text)
   writeFileSync(
     deno,
-    loadSource(resolve(dir, 'math.h')).text +
-      `
-  await using library = await open('./.fixtures/math')
+    `
+  import {sort_i32} from './generated.mjs'
   const values = new Int32Array([99,3,1,2,100])
-  library.symbols.sort_i32(values.subarray(1,4),3,(a,b)=>a-b)
+  sort_i32(values.subarray(1,4),3,(a,b)=>a-b)
   if(values.join()!=='99,1,2,3,100') throw new Error('unexpected buffer')
   `,
   )

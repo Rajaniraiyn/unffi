@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import { inlineSource } from '../generator/output.js'
 import { plugin } from 'bun'
 import { dirname, resolve } from 'node:path'
@@ -14,7 +15,9 @@ plugin({
       return { path: resolve(dirname(importer), path), namespace: 'unffi' }
     })
     build.onLoad({ filter: nativeSource, namespace: 'unffi' }, ({ path }) => ({
-      contents: inlineSource(loadSource(path)),
+      contents: inlineSource(
+        loadSource(path, {}, { path: pathToFileURL(path.replace(nativeSource, '')).href, embedded: false }),
+      ),
       loader: 'js',
     }))
   },

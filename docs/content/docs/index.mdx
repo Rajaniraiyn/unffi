@@ -6,10 +6,9 @@ description: Call native functions from TypeScript on Bun, Deno and Node.js.
 UnFFI reads a C declaration and infers the arguments and return type of each function.
 
 ```ts title="main.ts"
-import { open } from './math.c' with { type: 'ffi' }
+import { add } from './math.c' with { type: 'ffi' }
 
-using math = open()
-console.log(math.symbols.add(20, 22)) // 42
+console.log(add(20, 22)) // 42
 ```
 
 The [build plugin](/docs/binding-generation) compiles `math.c` and packages the library with your app.
