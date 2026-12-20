@@ -151,6 +151,18 @@
     "./binding": {
       "types": "./dist/binding.d.ts",
       "default": "./dist/binding.js"
+    },
+    "./system/linux/*": {
+      "types": "./dist/linux/*.functions.d.ts",
+      "default": "./dist/linux/*.functions.js"
+    },
+    "./system/macos/*": {
+      "types": "./dist/macos/*.functions.d.ts",
+      "default": "./dist/macos/*.functions.js"
+    },
+    "./system/windows/*": {
+      "types": "./dist/windows/*.functions.d.ts",
+      "default": "./dist/windows/*.functions.js"
     }
   },
   "files": [

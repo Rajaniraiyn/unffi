@@ -11,6 +11,8 @@ if (!['linux', 'macos', 'windows'].includes(target)) {
 
 if (target === 'linux') {
   assert.equal(process.platform, 'linux')
+  const { hypot } = await import('unffi/system/linux/libm')
+  assert.equal(hypot(3, 4), 5)
 
   const { linuxLibraryPaths, openLibc, openLibm } = await import('../../dist/linux.js')
 
@@ -49,6 +51,8 @@ if (target === 'linux') {
 
 if (target === 'macos') {
   assert.equal(process.platform, 'darwin')
+  const { strlen } = await import('unffi/system/macos/libSystem')
+  assert.equal(strlen('hello'), 5n)
 
   const { macosLibraryPaths, openCoreFoundation, openLibSystem } = await import('../../dist/macos.js')
 
@@ -90,6 +94,8 @@ if (target === 'macos') {
 
 if (target === 'windows') {
   assert.equal(process.platform, 'win32')
+  const { lstrlenA } = await import('unffi/system/windows/kernel32')
+  assert.equal(lstrlenA('hello'), 5)
 
   const { openKernel32, openWinmm, windowsLibraryPaths } = await import('../../dist/windows.js')
 

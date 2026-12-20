@@ -4,10 +4,9 @@ description: Import a library by platform and use its typed symbols.
 ---
 
 ```ts title="Linux"
-import { openLibc } from 'unffi/linux/libc'
+import { getpid } from 'unffi/system/linux/libc'
 
-await using libc = await openLibc()
-console.log(libc.symbols.getpid())
+console.log(getpid())
 ```
 
 [Search all bindings](/#bindings) or choose your platform.
@@ -19,6 +18,15 @@ console.log(libc.symbols.getpid())
 | [Windows](/docs/system-libraries/windows) | kernel32, advapi32, user32, winmm                                       |
 
 ## Override a library path
+
+Direct imports open the full library once. In a cross-platform app, use a dynamic import inside a platform check. For deterministic cleanup, import the opener without the `system/` prefix.
+
+```ts
+import { openLibc } from 'unffi/linux/libc'
+
+await using libc = await openLibc()
+console.log(libc.symbols.getpid())
+```
 
 Pass a path to the opener or set its environment variable, such as `UNFFI_LIBC_PATH`.
 An explicit path takes precedence. See [path resolution](/docs/system-libraries/paths).

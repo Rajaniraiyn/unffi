@@ -8,17 +8,13 @@ Linux modules use versioned sonames such as `libc.so.6` and `libm.so.6`. Overrid
 ## libc
 
 ```ts
-import { openLibc } from 'unffi/linux/libc'
-
-if (process.platform !== 'linux') process.exit(0)
-
-await using libc = await openLibc()
+import { getpid, getppid, strlen, strcmp } from 'unffi/system/linux/libc'
 
 console.log({
-  pid: libc.symbols.getpid(),
-  parentPid: libc.symbols.getppid(),
-  nativeLength: libc.symbols.strlen('native-unffi'),
-  compare: libc.symbols.strcmp('alpha', 'beta'),
+  pid: getpid(),
+  parentPid: getppid(),
+  nativeLength: strlen('native-unffi'),
+  compare: strcmp('alpha', 'beta'),
 })
 ```
 
@@ -27,17 +23,13 @@ console.log({
 `libm` is a separate native math library on many Linux systems.
 
 ```ts
-import { openLibm } from 'unffi/linux/libm'
-
-if (process.platform !== 'linux') process.exit(0)
-
-await using libm = await openLibm()
+import { cos, sin, sqrt, fabs } from 'unffi/system/linux/libm'
 
 console.log({
-  cos: libm.symbols.cos(Math.PI / 3),
-  sin: libm.symbols.sin(Math.PI / 3),
-  sqrt: libm.symbols.sqrt(81),
-  fabs: libm.symbols.fabs(-123.456),
+  cos: cos(Math.PI / 3),
+  sin: sin(Math.PI / 3),
+  sqrt: sqrt(81),
+  fabs: fabs(-123.456),
 })
 ```
 
@@ -46,33 +38,25 @@ console.log({
 JavaScript does not expose the native `pthread_t` for the current thread. Treat it as an opaque integer.
 
 ```ts
-import { openPthread } from 'unffi/linux/pthread'
+import { pthread_self, pthread_equal } from 'unffi/system/linux/pthread'
 
-if (process.platform !== 'linux') process.exit(0)
-
-await using pthread = await openPthread()
-
-const self = pthread.symbols.pthread_self()
+const self = pthread_self()
 console.log({
   pthread: self,
-  equalsSelf: pthread.symbols.pthread_equal(self, self) === 1,
+  equalsSelf: pthread_equal(self, self) === 1,
 })
 ```
 
 ## unistd
 
 ```ts
-import { openUnistd } from 'unffi/linux/unistd'
-
-if (process.platform !== 'linux') process.exit(0)
-
-await using unistd = await openUnistd()
+import { getuid, getgid, getppid, access } from 'unffi/system/linux/unistd'
 
 console.log({
-  uid: unistd.symbols.getuid(),
-  gid: unistd.symbols.getgid(),
-  parentPid: unistd.symbols.getppid(),
-  rootExists: unistd.symbols.access('/', 0) === 0,
+  uid: getuid(),
+  gid: getgid(),
+  parentPid: getppid(),
+  rootExists: access('/', 0) === 0,
 })
 ```
 

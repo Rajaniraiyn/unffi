@@ -43,7 +43,7 @@ deno add npm:unffi
 </Tab>
 </Tabs>
 
-Use Bun 1.5+, Deno or Node.js 26 for the examples. Earlier Node versions need [Koffi](/docs/runtimes/koffi) and may need to [dispose handles manually](/docs/guides/lifecycle).
+Use Bun 1.5+, Deno or Node.js 26 for the examples. Earlier Node versions need [Koffi](/docs/runtimes/koffi).
 
 ## Call a function
 
@@ -53,30 +53,27 @@ Choose your operating system and save the example as `main.ts`.
 <Tab value="Linux">
 
 ```ts
-import { openLibm } from 'unffi/linux/libm'
+import { hypot } from 'unffi/system/linux/libm'
 
-await using math = await openLibm()
-console.log(math.symbols.hypot(3, 4)) // 5
+console.log(hypot(3, 4)) // 5
 ```
 
 </Tab>
 <Tab value="macOS">
 
 ```ts
-import { openLibSystem } from 'unffi/macos/libSystem'
+import { strlen } from 'unffi/system/macos/libSystem'
 
-await using lib = await openLibSystem()
-console.log(lib.symbols.strlen('hello')) // 5n
+console.log(strlen('hello')) // 5n
 ```
 
 </Tab>
 <Tab value="Windows">
 
 ```ts
-import { openKernel32 } from 'unffi/windows/kernel32'
+import { lstrlenA } from 'unffi/system/windows/kernel32'
 
-await using lib = await openKernel32()
-console.log(lib.symbols.lstrlenA('hello')) // 5
+console.log(lstrlenA('hello')) // 5
 ```
 
 </Tab>
@@ -88,7 +85,7 @@ console.log(lib.symbols.lstrlenA('hello')) // 5
 <Tab value="Bun">
 ```sh
 bun main.ts
-````
+```
 
 </Tab>
 <Tab value="Node.js">
@@ -105,6 +102,6 @@ deno run --allow-ffi --allow-env --allow-read main.ts
 </Tab>
 </Tabs>
 
-`await using` releases the library when the scope ends. Finish pending calls before leaving the scope.
+The import opens one shared library for the module. For a custom path or a shorter lifetime, [open a scoped handle](/docs/system-libraries#override-a-library-path).
 
 [Browse system bindings](/#bindings) or [import your own C code](/docs/binding-generation).
