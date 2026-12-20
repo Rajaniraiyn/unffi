@@ -154,7 +154,7 @@ export const unplugin = createUnplugin<UnffiPluginOptions | undefined>((options 
             this.addWatchFile(file)
             const binary = compileLibrary(file, settings, options.compile === true ? {} : options.compile)
             if (meta.framework === 'bun') {
-              pending.add(binary.dispose)
+              pending.add(binary[Symbol.dispose])
               asset = { path: binary.path, embedded: true }
             } else {
               try {
@@ -164,7 +164,7 @@ export const unplugin = createUnplugin<UnffiPluginOptions | undefined>((options 
                 this.emitFile({ type: 'asset', fileName, source: bytes })
                 asset = { path: './' + fileName, embedded: false }
               } finally {
-                binary.dispose()
+                binary[Symbol.dispose]()
               }
             }
           }
