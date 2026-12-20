@@ -1,99 +1,63 @@
 ---
 title: Calling a Go library
-description: Export Go functions with CGo and call them from JavaScript with unffi.
+description: Import a cgo header and write into a JavaScript buffer.
 ---
 
-Go can export functions with a C ABI using `//export` directives and CGo. Build as a `c-shared` plugin.
+Use Go with cgo enabled and a C compiler. The shared build produces both the library and the header that UnFFI reads.
 
-## Write the library
+## Export two functions
+
+`Greet` writes into the caller's buffer and returns the byte count. A negative result means the buffer was too small. Go keeps no reference to the buffer after the call.
 
 ```go title="math.go"
 package main
 
 import "C"
+import "unsafe"
 
 //export Add
-func Add(a, b int32) int32 {
+func Add(a, b C.int) C.int {
 	return a + b
 }
 
 //export Greet
-func Greet(name *C.char) *C.char {
-	return C.CString("hello, " + C.GoString(name))
+func Greet(out *C.uchar, capacity C.int) C.int {
+	const message = "hello from Go"
+	if out == nil || capacity < C.int(len(message)) {
+		return -1
+	}
+	buf := unsafe.Slice((*byte)(unsafe.Pointer(out)), len(message))
+	return C.int(copy(buf, message))
 }
 
 func main() {}
 ```
+
+Build for your host. On macOS use `math.dylib` and on Windows use `math.dll`.
 
 ```sh
-go build -buildmode=c-shared -o libmath.dylib math.go   # macOS
-go build -buildmode=c-shared -o libmath.so   math.go   # Linux
+go build -buildmode=c-shared -o math.so math.go
 ```
 
-This produces `libmath.dylib` (or `.so`) alongside a `libmath.h` header.
+## Import the generated header
 
-## Call it
+Keep `math.h` beside the shared library. Rebuild both after changing an exported signature.
 
-```ts
-import { dlopen, t } from 'unffi'
+```ts title="main.ts"
+import { Add, Greet } from './math.h' with { type: 'ffi' }
 
-await using lib = await dlopen('./libmath', {
-  Add: { args: [t.i32, t.i32], returns: t.i32 },
-})
-
-lib.symbols.Add(3, 4) // 7
+console.log(Add(3, 4)) // 7
+const output = new Uint8Array(64)
+const written = Greet(output, output.byteLength)
+if (written < 0) throw new Error('Buffer too small')
+console.log(new TextDecoder().decode(output.subarray(0, written))) // hello from Go
 ```
 
-<Callout type="warn">
-  The `Greet` function above returns a `*C.char` allocated by Go's runtime. You must call `C.free` on it after
-  use to avoid a memory leak. For simpler string passing, use a caller-provided buffer instead.
-</Callout>
+Install UnFFI and put Zig or Clang on your PATH for the [source loader](/docs/binding-generation#open-an-existing-library).
 
-## Safer string pattern
-
-Write into a caller-provided buffer to avoid allocation ownership issues:
-
-```go title="greet.go"
-package main
-
-import "C"
-import "unsafe"
-
-//export Greet
-func Greet(name *C.char, out *C.char, outLen C.int) {
-	result := "hello, " + C.GoString(name)
-	buf := unsafe.Slice((*byte)(unsafe.Pointer(out)), int(outLen))
-	n := copy(buf, result)
-	if n < len(buf) {
-		buf[n] = 0
-	}
-}
-
-func main() {}
+```sh
+bun add unffi
+bun --preload unffi/register main.ts
 ```
 
-```ts
-import { dlopen, t } from 'unffi'
-
-await using lib = await dlopen('./libgreet', {
-  Greet: { args: [t.cstring, t.buffer, t.i32], returns: t.void },
-})
-
-const out = new Uint8Array(256)
-lib.symbols.Greet('world', out, out.byteLength)
-
-const str = new TextDecoder().decode(out.subarray(0, out.indexOf(0)))
-// "hello, world"
-```
-
-## Async calls
-
-Go functions can be slow (GC pauses, goroutine scheduling). Mark them `async: true` to run off the JS thread:
-
-```ts
-await using lib = await dlopen('./libprocessor', {
-  Process: { args: [t.buffer, t.i32], returns: t.i32, async: true },
-})
-
-const result = await lib.symbols.Process(inputBuf, inputBuf.byteLength)
-```
+Node 26 can run the same file with `node --import unffi/register main.ts`. For long-running Go calls, see [which thread runs the call](/docs/guides/async#which-thread-runs-the-call).

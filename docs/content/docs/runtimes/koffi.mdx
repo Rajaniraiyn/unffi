@@ -1,139 +1,39 @@
 ---
-title: Node.js (koffi)
+title: Node.js (Koffi)
 description: Use structs, output parameters and wide strings on Node.js.
 ---
 
-unffi loads [Koffi](https://koffi.dev) when native FFI is unavailable or a schema uses a Koffi extension such as `t.koffi.str16`. All symbols in that library then use the same backend.
-
-## Quick start
-
-```ts twoslash
-import { dlopen, t } from 'unffi'
-
-await using lib = await dlopen('./libmath.dylib', {
-  add: { args: [t.i32, t.i32], returns: t.i32 },
-  sqrt: { args: [t.f64], returns: t.f64 },
-})
-
-const sum = lib.symbols.add(3, 4)
-//    ^?
-const root = lib.symbols.sqrt(2.0)
-//    ^?
-```
-
-Core primitives (`t.i32`, `t.cstring`, `t.buffer`, `t.fn(...)`, `t.bool`) work identically to the native backend.
-
-## Structs
-
-```ts
-import { dlopen, t } from 'unffi'
-
-const Point = t.koffi.struct<{ x: number; y: number }>({ x: 'double', y: 'double' })
-
-await using lib = await dlopen('./geom.dylib', {
-  translate: { args: [Point, t.f64, t.f64], returns: Point },
-  distance: { args: [Point], returns: t.f64 },
-})
-
-lib.symbols.translate({ x: 1.0, y: 2.0 }, 10.0, 20.0)
-// → { x: 11.0, y: 22.0 }
-
-lib.symbols.distance({ x: 3.0, y: 4.0 })
-// → 5.0
-```
-
-Use Koffi type names or native Koffi types for the fields.
-
-## Arrays
-
-```ts
-const Hash32 = t.koffi.array(t.u8, 32) // uint8_t[32]
-
-await using lib = await dlopen('./crypto.dylib', {
-  sha256: { args: [t.buffer, t.i32], returns: Hash32 },
-})
-
-const hash = lib.symbols.sha256(new Uint8Array(64), 64)
-// → Uint8Array(32) [...]
-```
-
-## Output parameters
-
-C functions that write through a pointer:
-
-```ts
-const Point = t.koffi.struct<{ x: number; y: number }>({ x: 'double', y: 'double' })
-
-await using lib = await dlopen('./geom.dylib', {
-  get_origin: { args: [t.koffi.out(Point)], returns: t.void },
-  get_bounds: { args: [t.koffi.out(Point), t.koffi.out(Point)], returns: t.void },
-})
-
-type PointSlot = [{ x: number; y: number }]
-const origin: PointSlot = [{ x: 0, y: 0 }]
-lib.symbols.get_origin(origin)
-console.log(origin[0])
-```
-
-`t.koffi.out(type)` handles pointer wrapping internally. Use `t.koffi.inout(type)` when the C function reads and writes.
-
-## Pointer-sized integers
-
-```ts
-t.koffi.uintptr // uintptr_t → bigint
-t.koffi.intptr // intptr_t  → bigint
-```
-
-## Opaque handles
-
-```ts
-const DB = t.koffi.opaque('DB')
-const DBPtr = t.koffi.pointer(DB)
-
-await using lib = await dlopen('./db.dylib', {
-  db_open: { args: [t.cstring], returns: DBPtr },
-  db_exec: { args: [DBPtr, t.cstring], returns: t.i32 },
-  db_close: { args: [DBPtr], returns: t.void },
-})
-
-const db = lib.symbols.db_open('./data.db')
-lib.symbols.db_exec(db, 'SELECT 1')
-lib.symbols.db_close(db)
-```
-
-## Windows wide strings
-
-```ts
-t.koffi.str16 // UTF-16 wchar_t*, for Win32 APIs
-```
-
-## Async / nonblocking calls
-
-koffi runs async calls on its own worker pool:
-
-```ts twoslash
-import { dlopen, t } from 'unffi'
-
-await using lib = await dlopen('./codec.dylib', {
-  encode: { args: [t.buffer, t.i32], returns: t.i32, async: true },
-})
-
-const outLen = await lib.symbols.encode(new Uint8Array(1024), 1024)
-//    ^?
-```
-
-## Escape hatch
-
-Direct access to the raw koffi module:
-
-```ts
-const koffi = t.koffi.raw
-```
+UnFFI loads [Koffi](https://koffi.dev) when native FFI is unavailable or a schema uses a Koffi extension. All symbols in that library then use Koffi.
 
 ## Installation
 
-Koffi is an optional dependency. If your package manager skipped it, install it explicitly.
+Koffi is optional. If your package manager skipped it, install it explicitly.
 
 ```sh
 npm install unffi koffi
 ```
+
+## Windows wide strings
+
+Use `t.koffi.str16` to pass a JavaScript string to a Windows API that expects UTF-16.
+
+```ts
+import { dlopen, t } from 'unffi'
+
+await using kernel = await dlopen('kernel32.dll', {
+  lstrlenW: { args: [t.koffi.str16], returns: t.i32 },
+})
+console.log(kernel.symbols.lstrlenW('Ω')) // 1
+```
+
+## Structs and pointers
+
+- [Pass a struct by value](/docs/guides/structs) or read a result from an [output parameter](/docs/guides/structs#output-parameters).
+- Use [fixed-length arrays](/docs/guides/structs#arrays) for known layouts.
+- For [opaque handles](/docs/guides/structs#opaque-handles), release the native resource before disposing the library.
+
+## Async calls
+
+Koffi runs asynchronous calls on its worker pool. Keep the library and buffers alive [until the promise settles](/docs/guides/async). A portable schema may select native Node FFI, where an async call can still block the JavaScript thread.
+
+See [runtime-specific types](/docs/schema#runtime-specific-types) for the full token list. Use `t.koffi.raw` to access Koffi directly.

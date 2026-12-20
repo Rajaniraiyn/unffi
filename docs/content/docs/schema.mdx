@@ -8,7 +8,7 @@ Pass the schema to `dlopen` to infer the types of `lib.symbols`.
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-await using lib = await dlopen('./math.dylib', {
+await using lib = await dlopen('./math', {
   add: { args: [t.i32, t.i32], returns: t.i32 },
   greet: { args: [t.cstring], returns: t.cstring },
 })
@@ -20,22 +20,7 @@ const hello = lib.symbols.greet('world')
 //    ^?
 ```
 
-## What types are
-
-Each `t.*` value is a `CType<T>` token. It carries the C type name and the JS type `T` as a phantom parameter. `dlopen` maps the whole schema through `InferLibrary<S>`:
-
-```ts twoslash
-import { t } from 'unffi'
-
-const i32 = t.i32
-//    ^?
-
-const cstr = t.cstring
-//    ^?
-
-const cb = t.fn([t.i32, t.i32], t.i32)
-//    ^?
-```
+Each `t.*` token describes a native type and its JavaScript representation. UnFFI infers call signatures from these tokens. It cannot verify them against the binary.
 
 ## Primitives
 
@@ -86,19 +71,6 @@ type SumArgs = InferArgs<typeof subset.sum> // [Int32Array, bigint]
 type SumResult = InferResult<typeof subset.sum> // bigint
 ```
 
-## Symbol definition
-
-Each key in the schema is a `SymbolDef`:
-
-```ts twoslash
-import type { SymbolDef } from 'unffi'
-
-type Sym = SymbolDef
-//   ^?
-```
-
-`async: true` makes the bound function return a `Promise`. Bun and native Node calls may still block the calling thread. Deno and Koffi can offload calls.
-
 ## Function pointers with `t.fn`
 
 `t.fn(argTypes, returnType)` describes a C function pointer. Pass a plain JS function at the call site. UnFFI wraps it automatically.
@@ -106,7 +78,7 @@ type Sym = SymbolDef
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-await using lib = await dlopen('./sort.dylib', {
+await using lib = await dlopen('./sort', {
   sort: {
     args: [t.buffer, t.i32, t.fn([t.i64, t.i64], t.i32)],
     returns: t.void,
@@ -126,7 +98,7 @@ The comparator's `a` and `b` are typed as `bigint` because they correspond to `t
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-await using lib = await dlopen('./codec.dylib', {
+await using lib = await dlopen('./codec', {
   compress: { args: [t.buffer, t.i32], returns: t.i32, async: true },
   fast: { args: [t.i32, t.i32], returns: t.i32 },
 })
@@ -136,13 +108,14 @@ const promise = lib.symbols.compress(new Uint8Array(0), 0)
 
 const value = lib.symbols.fast(1, 2)
 //    ^?
+await promise
 ```
 
-`compress` returns a promise. `fast` is synchronous.
+Await the promise before the handle leaves scope. [Thread behavior](/docs/guides/async) depends on the adapter.
 
 ## Generated schemas
 
-Shipped OS modules and generated bindings use the same `SymbolsSchema` shape. You can inspect the exported schema constants, pass them to manual `dlopen`, or rely on the `open*()` helpers.
+Use a platform module to inspect a schema without opening a library. Direct `ffi` imports export callable functions.
 
 ```ts
 import { coreFoundationSchema } from 'unffi/macos/CoreFoundation'

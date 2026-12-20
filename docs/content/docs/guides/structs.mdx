@@ -3,56 +3,52 @@ title: Structs on Node.js
 description: Define and use C structs with t.koffi on Node.js.
 ---
 
-koffi (Node.js backend) has the richest struct support. This covers the common patterns.
+On Node.js, a schema with `t.koffi` types selects [Koffi](/docs/runtimes/koffi) for the entire library.
 
 ## Passing a struct by value
 
+Save this as `geom.c`. The first function returns a copy. The second writes to a pointer.
+
 ```c title="geom.c"
 typedef struct { double x; double y; } Point;
-double distance(Point p);
-Point translate(Point p, double dx, double dy);
+
+Point translate(Point p, double dx, double dy) {
+    return (Point){p.x + dx, p.y + dy};
+}
+
+void get_origin(Point *out) {
+    *out = (Point){0, 0};
+}
 ```
 
-```ts
-import { dlopen, t } from 'unffi'
+Build the shared library. This command targets Linux. Use `geom.dylib` on macOS.
 
-const Point = t.koffi.struct<{ x: number; y: number }>({ x: 'double', y: 'double' })
-
-await using lib = await dlopen('./geom.dylib', {
-  distance: { args: [Point], returns: t.f64 },
-  translate: { args: [Point, t.f64, t.f64], returns: Point },
-})
-
-lib.symbols.distance({ x: 3.0, y: 4.0 }) // 5.0
-lib.symbols.translate({ x: 0.0, y: 0.0 }, 10.0, 20.0) // { x: 10, y: 20 }
+```sh
+zig cc -shared -fPIC geom.c -o geom.so
 ```
 
 ## Output parameters
 
-C functions that write through a pointer:
+Define the fields in C declaration order. Use the struct token for values and `t.koffi.out(point)` for an output pointer.
 
-```c title="geom.c"
-void get_origin(Point* out);
-void get_bounds(Point* min, Point* max);
-```
+```ts title="main.ts"
+import { dlopen, t } from 'unffi'
 
-```ts
-const Point = t.koffi.struct<{ x: number; y: number }>({ x: 'double', y: 'double' })
+type Point = { x: number; y: number }
+const point = t.koffi.struct<Point>({ x: 'double', y: 'double' })
 
-await using lib = await dlopen('./geom.dylib', {
-  get_origin: { args: [t.koffi.out(Point)], returns: t.void },
-  get_bounds: { args: [t.koffi.out(Point), t.koffi.out(Point)], returns: t.void },
+await using lib = await dlopen('./geom', {
+  translate: { args: [point, t.f64, t.f64], returns: point },
+  get_origin: { args: [t.koffi.out(point)], returns: t.void },
 })
 
-type PointSlot = [{ x: number; y: number }]
-const origin: PointSlot = [{ x: 0, y: 0 }]
-lib.symbols.get_origin(origin)
-console.log(origin[0])
+const slot: [Point] = [{ x: -1, y: -1 }]
+lib.symbols.get_origin(slot)
+console.log(slot[0]) // { x: 0, y: 0 }
+console.log(lib.symbols.translate(slot[0], 3, 4)) // { x: 3, y: 4 }
 ```
 
-`t.koffi.out(type)` marks the argument as output-only. Read the value from the supplied slot after the call.
-
-Use `t.koffi.inout(type)` when the C function reads the initial value and writes a result back.
+Run `node main.ts` on Node 26. Read the updated struct from `slot[0]`. Use `t.koffi.inout(point)` if C also reads its initial value.
 
 ## Nested structs
 
@@ -67,7 +63,7 @@ const Transform = t.koffi.struct({ position: Vec3, rotation: Vec3, scale: Vec3 }
 const Matrix4 = t.koffi.array(t.f32, 16) // float[16]
 const ByteBuf = t.koffi.array(t.u8, 64) // uint8_t[64]
 
-await using lib = await dlopen('./math.dylib', {
+await using lib = await dlopen('./math', {
   mat_mul: { args: [Matrix4, Matrix4, t.koffi.out(Matrix4)], returns: t.void },
 })
 ```
@@ -87,15 +83,19 @@ void db_close(DB* db);
 const DB = t.koffi.opaque('DB')
 const DBPtr = t.koffi.pointer(DB)
 
-await using lib = await dlopen('./db.dylib', {
+await using lib = await dlopen('./db', {
   db_open: { args: [t.cstring], returns: DBPtr },
   db_exec: { args: [DBPtr, t.cstring], returns: t.i32 },
   db_close: { args: [DBPtr], returns: t.void },
 })
 
 const db = lib.symbols.db_open('./data.db')
-lib.symbols.db_exec(db, 'SELECT 1')
-lib.symbols.db_close(db)
+if (db == null) throw new Error('Could not open database')
+try {
+  lib.symbols.db_exec(db, 'SELECT 1')
+} finally {
+  lib.symbols.db_close(db)
+}
 ```
 
 ## Reading memory manually

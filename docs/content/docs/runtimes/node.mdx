@@ -5,24 +5,18 @@ description: Load shared libraries with experimental node:ffi.
 
 On Node 26.3 and later, UnFFI detects [experimental native FFI](https://nodejs.org/api/ffi.html) automatically. If the module is disabled or unavailable, UnFFI loads Koffi on demand. A schema with Koffi-specific types also uses Koffi for the whole library.
 
-```sh
-node main.mjs
-```
-
 ## Quick start
 
-```ts twoslash
-import { dlopen, t } from 'unffi'
+With [`math.c` and its compiled library](/docs/binding-generation#open-an-existing-library) in the same directory, load the declarations using Zig or Clang.
 
-await using lib = await dlopen('./libmath.dylib', {
-  add: { args: [t.i32, t.i32], returns: t.i32 },
-  sqrt: { args: [t.f64], returns: t.f64 },
-})
+```ts title="main.ts"
+import { add } from './math.c' with { type: 'ffi' }
 
-const sum = lib.symbols.add(3, 4)
-//    ^?
-const root = lib.symbols.sqrt(2.0)
-//    ^?
+console.log(add(20, 22)) // 42
+```
+
+```sh
+node --import unffi/register main.ts
 ```
 
 ## Native calls

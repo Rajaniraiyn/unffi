@@ -1,126 +1,80 @@
 ---
 title: Calling a Rust library
-description: Build a Rust crate as a cdylib and call it from JavaScript with unffi.
+description: Build a Rust cdylib from a C header import and embed it in a Bun executable.
 ---
 
-Rust can expose a C ABI using `extern "C"` and `#[no_mangle]`. unffi calls it the same as any other native library.
+Install Bun, `rustc` and either Zig or Clang. Put these files in the same directory. The plugin finds `math.rs` beside `math.h` and compiles it at build time.
 
-## Write the library
+## Declare the C interface
 
-```toml title="Cargo.toml"
-[lib]
-crate-type = ["cdylib"]
+```c title="math.h"
+int add(int a, int b);
+int greet(const char *name, unsigned char *out, int capacity);
 ```
 
-```rust title="src/lib.rs"
-#[unsafe(no_mangle)]
-pub extern "C" fn add(a: i32, b: i32) -> i32 {
-    a + b
-}
+Use `extern "C"` for the calling convention and `#[unsafe(no_mangle)]` to keep the exported names. The header must match the Rust definitions.
+
+```rust title="math.rs"
+use std::ffi::{c_char, CStr};
 
 #[unsafe(no_mangle)]
-pub extern "C" fn factorial(n: u64) -> u64 {
-    (1..=n).product()
+pub extern "C" fn add(a: i32, b: i32) -> i32 {
+    a.wrapping_add(b)
 }
+
+// name must be NUL-terminated. out must point to capacity writable bytes separate from name.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn greet(name: *const c_char, out: *mut u8, capacity: i32) -> i32 {
+    if name.is_null() || out.is_null() || capacity < 0 {
+        return -1;
+    }
+    let name = unsafe { CStr::from_ptr(name) }.to_bytes();
+    let prefix = b"hello, ";
+    let size = prefix.len() + name.len();
+    if size > capacity as usize {
+        return -1;
+    }
+    let dest = unsafe { std::slice::from_raw_parts_mut(out, size) };
+    dest[..prefix.len()].copy_from_slice(prefix);
+    dest[prefix.len()..].copy_from_slice(name);
+    size as i32
+}
+```
+
+## Call the functions
+
+The input string is NUL-terminated. The output uses a byte count, so decode only the written prefix. Neither pointer may outlive the call.
+
+```ts title="main.ts"
+import { add, greet } from './math.h' with { type: 'ffi' }
+
+console.log(add(3, 4)) // 7
+const output = new Uint8Array(64)
+const written = greet('world', output, output.byteLength)
+if (written < 0) throw new Error('Buffer too small')
+console.log(new TextDecoder().decode(output.subarray(0, written))) // hello, world
+```
+
+```ts title="build.ts"
+import { bun } from 'unffi/unplugin'
+
+await Bun.build({
+  target: 'bun',
+  entrypoints: ['./main.ts'],
+  compile: { outfile: './app' },
+  plugins: [bun({ compile: true })],
+})
 ```
 
 ```sh
-cargo build --release
-# output: target/release/libmath.dylib (macOS) or libmath.so (Linux)
+bun add unffi
+bun add -d unplugin
+bun build.ts
+./app
 ```
 
-## Call it
+## Existing Cargo projects
 
-```ts
-import { dlopen, t } from 'unffi'
+Set `crate-type = ["cdylib"]` under `[lib]` in `Cargo.toml` and run `cargo build --release`. Use the [prebuilt library loader](/docs/binding-generation#open-an-existing-library) with a matching header, or pass the output path to [`dlopen`](/docs/schema).
 
-await using lib = await dlopen('./target/release/libmath', {
-  add: { args: [t.i32, t.i32], returns: t.i32 },
-  factorial: { args: [t.u64], returns: t.u64 },
-})
-
-lib.symbols.add(3, 4) // 7
-lib.symbols.factorial(10n) // 3628800n
-```
-
-## Strings
-
-Agree on which side allocates and frees string storage. A common pattern is to write into a caller-provided buffer:
-
-```rust title="src/lib.rs"
-use std::ffi::{CStr, CString};
-use std::os::raw::c_char;
-
-#[unsafe(no_mangle)]
-pub extern "C" fn greet(name: *const c_char, out: *mut c_char, out_len: i32) {
-    let name = unsafe { CStr::from_ptr(name) }.to_string_lossy();
-    let result = CString::new(format!("hello, {name}")).unwrap();
-    let bytes = result.as_bytes_with_nul();
-    let n = bytes.len().min(out_len as usize);
-    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out as *mut u8, n) };
-}
-```
-
-```ts
-import { dlopen, t } from 'unffi'
-
-await using lib = await dlopen('./target/release/libgreet', {
-  greet: { args: [t.cstring, t.buffer, t.i32], returns: t.void },
-})
-
-const out = new Uint8Array(128)
-lib.symbols.greet('world', out, out.byteLength)
-
-const str = new TextDecoder().decode(out.subarray(0, out.indexOf(0)))
-// "hello, world"
-```
-
-## Structs
-
-```rust title="src/lib.rs"
-#[repr(C)]
-pub struct Point {
-    pub x: f64,
-    pub y: f64,
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn distance(p: Point) -> f64 {
-    (p.x * p.x + p.y * p.y).sqrt()
-}
-```
-
-<Tabs items={['Deno', 'Node']}>
-
-<Tab value="Deno">
-
-On Deno, declare the by-value argument with `t.deno.struct([t.f64, t.f64])`. For Bun, expose a Rust function accepting a pointer or two scalar arguments.
-
-```ts
-const buf = new Uint8Array(16)
-const view = new DataView(buf.buffer)
-view.setFloat64(0, 3.0, true)
-view.setFloat64(8, 4.0, true)
-
-lib.symbols.distance(buf) // 5.0 (Deno: use t.deno.struct)
-```
-
-</Tab>
-
-<Tab value="Node">
-
-```ts
-import { dlopen, t } from 'unffi'
-
-const Point = t.koffi.struct<{ x: number; y: number }>({ x: 'double', y: 'double' })
-
-await using lib = await dlopen('./target/release/libgeom', {
-  distance: { args: [Point], returns: t.f64 },
-})
-
-lib.symbols.distance({ x: 3.0, y: 4.0 }) // 5.0
-```
-
-</Tab>
-
-</Tabs>
+For structs passed by value, use `#[repr(C)]` and match the field layout with [Deno structs](/docs/runtimes/deno#structs-by-value) or [Koffi](/docs/guides/structs). For a portable interface, pass scalars or a pointer to caller-owned storage.
