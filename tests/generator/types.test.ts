@@ -24,3 +24,15 @@ describe('generator type mapper', () => {
     expect(mapCType('struct CFString *').tExpression).toBe('t.pointer')
   })
 })
+
+test('maps fixed-width types and distinguishes LLP64 from LP64', () => {
+  expect(mapCType('uint16_t').kind).toBe('u16')
+  expect(mapCType('int64_t').kind).toBe('i64')
+  expect(mapCType('unsigned long int', { platform: 'windows' }).kind).toBe('u32')
+  expect(mapCType('long', { platform: 'linux' }).kind).toBe('i64')
+  expect(mapCType('long long int', { platform: 'windows' }).kind).toBe('i64')
+  expect(mapCType('CFAbsoluteTime').kind).toBe('f64')
+  expect(mapCType('WPARAM').kind).toBe('u64')
+  expect(mapCType('char **')).toMatchObject({ kind: 'pointer', pointerDepth: 2 })
+  expect(mapCType('constructor').kind).toBe('opaque')
+})

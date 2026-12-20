@@ -2,6 +2,8 @@ import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import type {
   AbiParameter,
+  AbiType,
+  BindingPlatform,
   BindingDeclaration,
   BindingDiagnostic,
   HeaderSource,
@@ -11,12 +13,14 @@ import { isSupportedCType, mapCType } from './types.js'
 
 export interface ParseHeaderOptions {
   readonly clangPath?: string
+  readonly platform?: BindingPlatform
 }
 
 interface ClangNode {
+  readonly isImplicit?: boolean
   readonly kind?: string
   readonly name?: string
-  readonly loc?: { readonly file?: string; readonly line?: number }
+  readonly loc?: { readonly file?: string; readonly line?: number; readonly offset?: number; readonly includedFrom?: unknown }
   readonly type?: { readonly qualType?: string }
   readonly inner?: readonly ClangNode[]
 }
@@ -34,14 +38,14 @@ export function parseHeaderWithClang(source: HeaderSource, options: ParseHeaderO
     source.path,
   ]
 
-  const result = spawnSync(clang, args, { encoding: 'utf8' })
+  const result = spawnSync(clang, args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
   if (result.status !== 0) {
     return {
       source,
       declarations: [],
       diagnostics: [{
         level: 'error',
-        message: result.stderr.trim() || `${clang} exited with status ${result.status}`,
+        message: result.error?.message || result.stderr?.trim() || `${clang} exited with status ${result.status}`,
         source: source.path,
       }],
     }
@@ -49,7 +53,7 @@ export function parseHeaderWithClang(source: HeaderSource, options: ParseHeaderO
 
   try {
     const ast = JSON.parse(result.stdout) as ClangNode
-    return parseClangAst(source, ast)
+    return parseClangAst(source, ast, options.platform)
   } catch (error) {
     return {
       source,
@@ -63,10 +67,32 @@ export function parseHeaderWithClang(source: HeaderSource, options: ParseHeaderO
   }
 }
 
-export function parseClangAst(source: HeaderSource, ast: ClangNode): ParsedHeader {
+export function parseClangAst(source: HeaderSource, ast: ClangNode, platform: BindingPlatform = 'portable'): ParsedHeader {
   const declarations: BindingDeclaration[] = []
   const diagnostics: BindingDiagnostic[] = []
   const sourcePath = resolve(source.path)
+
+  const aliases = new Map<string, AbiType>()
+  function resolveType(source: string): AbiType {
+    const known = mapCType(source, { platform })
+    if (known.kind !== 'opaque') return known
+    const alias = aliases.get(source)
+    if (alias) return { ...alias, source }
+
+    // Only simple scalar callbacks can be passed unchanged on every backend.
+    const match = /^([^()]+?)\s*\(\s*\*\s*\)\s*\(([^()]*)\)$/.exec(source)
+    if (!match) return known
+    const result = resolveType(match[1]!.trim())
+    const params = match[2]!.trim()
+    const args = params === 'void' ? [] : params.split(',').map(arg => resolveType(arg.trim()))
+    const scalar = (type: AbiType) => /^(?:[iu](?:8|16|32)|f(?:32|64))$/.test(type.kind)
+    if (!(scalar(result) || result.kind === 'void') || !args.every(scalar)) return known
+    return {
+      source, kind: 'function',
+      tsType: `(${args.map((arg, i) => `arg${i}: ${arg.tsType}`).join(', ')}) => ${result.tsType}`,
+      tExpression: `t.fn([${args.map(arg => arg.tExpression).join(', ')}], ${result.tExpression})`,
+    }
+  }
 
   walk(ast, (node) => {
     if (!isFromSource(node, sourcePath)) return
@@ -78,12 +104,13 @@ export function parseClangAst(source: HeaderSource, ast: ClangNode): ParsedHeade
         return
       }
 
-      const returns = mapCType(parsed.returns)
+      const returns = resolveType(parsed.returns)
       const args = parsed.args.map((arg, index): AbiParameter => ({
         name: `arg${index}`,
-        type: mapCType(arg),
+        type: resolveType(arg),
       }))
-      const unsupported = [returns, ...args.map(arg => arg.type)].find(type => !isSupportedCType(type))
+      const unsupported = !isSupportedCType(returns) ? returns
+        : args.find(({ type }) => type.kind !== 'function' && !isSupportedCType(type))?.type
       if (unsupported) {
         diagnostics.push({
           level: 'warning',
@@ -105,10 +132,12 @@ export function parseClangAst(source: HeaderSource, ast: ClangNode): ParsedHeade
     }
 
     if (node.kind === 'TypedefDecl' && node.name && node.type?.qualType) {
+      const type = resolveType(node.type.qualType)
+      aliases.set(node.name, type)
       declarations.push({
         kind: 'typeAlias',
         name: node.name,
-        type: mapCType(stripTypedefName(node.type.qualType, node.name)),
+        type,
         source: source.path,
       })
     }
@@ -123,7 +152,8 @@ function walk(node: ClangNode, visit: (node: ClangNode) => void) {
 }
 
 function isFromSource(node: ClangNode, sourcePath: string): boolean {
-  if (node.loc?.line !== undefined && node.loc.file === undefined) return true
+  if (node.isImplicit || node.loc?.includedFrom) return false
+  if (node.loc && !node.loc.file) return node.loc.line !== undefined || node.loc.offset !== undefined
   if (!node.loc?.file) return false
   return resolve(node.loc.file) === sourcePath
 }
@@ -159,12 +189,6 @@ function splitArgs(args: string): string[] {
   }
   if (current.trim()) result.push(current.trim())
   return result
-}
-
-function stripTypedefName(type: string, name: string): string {
-  return type.endsWith(name)
-    ? type.slice(0, -name.length).trim()
-    : type
 }
 
 function formatDefines(defines: HeaderSource['defines']): string[] {

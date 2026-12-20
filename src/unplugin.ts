@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { createUnplugin } from 'unplugin'
 import type { HeaderSource, LibraryBinding } from './generator/ir.js'
 import { generateLibraryModule } from './generator/codegen.js'
@@ -39,7 +40,10 @@ export function generateBindingModule(entry: UnffiBindingEntry, options: Pick<Un
     ...(entry.includeDirs !== undefined && { includeDirs: entry.includeDirs }),
     ...(entry.defines !== undefined && { defines: entry.defines }),
   }
-  const parsed = parseHeaderWithClang(header, options.clangPath === undefined ? {} : { clangPath: options.clangPath })
+  const parsed = parseHeaderWithClang(header, {
+    platform: entry.platform ?? 'portable',
+    ...(options.clangPath !== undefined && { clangPath: options.clangPath }),
+  })
   const errors = parsed.diagnostics.filter(item => item.level === 'error')
   if (errors.length > 0) throw new Error(errors.map(item => item.message).join('\n'))
 
@@ -50,7 +54,7 @@ export function generateBindingModule(entry: UnffiBindingEntry, options: Pick<Un
     libraryNames: entry.libraryNames,
     ...(entry.env !== undefined && { env: entry.env }),
     declarations: parsed.declarations,
-  }, { importPrefix: 'unffi' })
+  }, { importPrefix: 'unffi', format: 'javascript' })
 }
 
 export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
@@ -59,6 +63,11 @@ export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
 
   return {
     name: 'unffi-bindings',
+    watchChange(id) {
+      for (const [name, entry] of entries) {
+        if (resolve(entry.header) === resolve(id)) generated.delete(name)
+      }
+    },
     resolveId(id) {
       return resolveVirtualBindingId(id)
     },
@@ -67,6 +76,7 @@ export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
       const name = id.slice(resolvedPrefix.length)
       const entry = entries.get(name)
       if (!entry) return null
+      this.addWatchFile(resolve(entry.header))
       const cached = generated.get(name)
       if (cached !== undefined) return cached
 
@@ -93,3 +103,7 @@ export const webpack = unplugin.webpack
 export const rspack = unplugin.rspack
 export const esbuild = unplugin.esbuild
 export const bun = unplugin.bun
+export const rsbuild = unplugin.rsbuild
+export const rolldown = unplugin.rolldown
+export const farm = unplugin.farm
+export const unloader = unplugin.unloader

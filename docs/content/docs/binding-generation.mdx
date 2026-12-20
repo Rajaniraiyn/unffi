@@ -31,7 +31,7 @@ import { openMath } from 'virtual:unffi/bindings/math'
 await using math = await openMath()
 ```
 
-The plugin exports adapters for Vite, Rollup, Webpack, Rspack, esbuild, and Bun.
+The plugin exports adapters for Vite, Rollup, Rolldown, Webpack, Rspack, Rsbuild, esbuild, Bun, Farm and Unloader.
 
 ## Entry options
 
@@ -47,7 +47,9 @@ The plugin exports adapters for Vite, Rollup, Webpack, Rspack, esbuild, and Bun.
 
 ## Parser model
 
-The generator asks Clang for a JSON AST, maps supported C ABI types to `t.*` tokens, and emits normal TypeScript modules with schemas and `open*()` helpers.
+The generator asks Clang for a JSON AST, maps supported C ABI types to `t.*` tokens, and emits JavaScript virtual modules with schemas and `open*()` helpers.
+
+The parser follows local typedefs, recognizes fixed-width integers and uses 32-bit C `long` on Windows. It maps `char **` to `t.pointer` and `typedef int (*transform)(int)` to `t.fn([t.i32], t.i32)`. Generated callbacks support 8-, 16- and 32-bit integers and floating-point types. The result may also be `void`.
 
 Unsupported shapes are skipped instead of guessed: C++ classes, templates, Objective-C messaging, COM vtables, variadic functions, bitfields, and ownership-heavy structs need explicit wrappers.
 
