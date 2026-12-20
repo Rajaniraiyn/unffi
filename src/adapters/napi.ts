@@ -3,6 +3,9 @@ import type { CoreT } from '../types.js'
 import { resolveLibraryPathSync } from '../paths.js'
 import { t as coreT } from '../types.js'
 
+export type { CType, CCallback, CTypeKind, Ptr, InferCType, InferTuple, CoreT } from '../types.js'
+export { defineSchema, pickSymbols } from '../types.js'
+export type { InferArgs, InferResult, SymbolDef, SymbolsSchema, InferSymbolFn } from '../define.js'
 export type { InferLibrary }
 
 export interface NapiT extends CoreT {
@@ -48,7 +51,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
 
   const symbols: Record<string, (...args: unknown[]) => unknown> = {}
 
-  for (const [name] of Object.entries(schema)) {
+  for (const [name, def] of Object.entries(schema)) {
     const fn = addon[name]
     if (typeof fn !== 'function') {
       throw new Error(
@@ -56,7 +59,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
         `  Available exports: ${Object.keys(addon).join(', ') || '(none)'}`,
       )
     }
-    symbols[name] = fn as (...args: unknown[]) => unknown
+    symbols[name] = def.async ? async (...args: unknown[]) => fn(...args) : fn as (...args: unknown[]) => unknown
   }
 
   function close() {}

@@ -3,16 +3,11 @@ title: Node.js (native)
 description: Using unffi with native node:ffi (Node ≥26.3.0) — no build step, built-in FFI.
 ---
 
-Node ≥26.3.0 ships `node:ffi` as a stable built-in module. unffi detects it automatically — no schema changes needed when upgrading from koffi.
+On Node 26.3 and later, unffi detects [experimental native FFI](https://nodejs.org/api/ffi.html) automatically. If the module is disabled or unavailable, unffi loads Koffi on demand. A schema with Koffi-specific types also uses Koffi for the whole library.
 
 ```sh
-# Node ≥26.3.0 — stable, no flag needed
-node --experimental-ffi main.mjs
+node main.mjs
 ```
-
-<Callout type="warn">
-Native `node:ffi` is stable in Node 26.3.0+. Earlier 26.x versions require `--experimental-ffi` and may have incomplete ABI support — unffi falls back to koffi in that case.
-</Callout>
 
 ## Quick start
 
@@ -32,22 +27,18 @@ const root = lib.symbols.sqrt(2.0)
 
 ## Feature parity
 
-All core unffi features work identically with the native backend:
+The native backend supports the following features.
 
 - **Primitives**: `t.i8`–`t.i64`, `t.u8`–`t.u64`, `t.f32`, `t.f64`
 - **Bool**: `t.bool` (returned as `boolean`)
 - **CString**: `t.cstring` (auto-encodes input string, decodes output)
 - **Buffer**: `t.buffer` for zero-copy TypedArray arguments
 - **Callbacks**: `t.fn(args, returns)` for function pointers
-- **Async**: `async: true` for non-blocking FFI
+- **Async**: `async: true` returns a promise. The native call still runs on the JavaScript thread.
 
 ## Type compatibility
 
-`node:ffi` always returns `bigint` for `i64`/`u64`. koffi returns `number` for small values — if you're migrating, use `Number()` for cross-backend compatibility:
-
-```ts
-const val = Number(lib.symbols.add_i64(1n, 2n))  // 3
-```
+Both Node backends return `bigint` for `t.i64` and `t.u64`. Keep the result as a bigint to preserve the entire 64-bit range.
 
 ## `t` namespace
 

@@ -1,83 +1,32 @@
+import { CallbackRegistry } from './callbacks.js'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
-import type { CCallback, CType, CTypeKind, CoreT } from '../types.js'
+import type { CCallback, CType, CTypeKind } from '../types.js'
 import { libraryExtensions, resolveLibraryPathSync } from '../paths.js'
 import { dlopen as koffiDlopen, t as koffiT, type KoffiT } from './koffi.js'
 import { dlopen as napiDlopen } from './napi.js'
 import { runtimeHint } from './hints.js'
 
+export type { CType, CCallback, CTypeKind, Ptr, InferCType, InferTuple, CoreT } from '../types.js'
+export { defineSchema, pickSymbols } from '../types.js'
+export type { InferArgs, InferResult, SymbolDef, SymbolsSchema, InferSymbolFn } from '../define.js'
 export type { InferLibrary, KoffiT }
 
-// node:ffi is stable in Node 26.3.0+
-export const NODE_FFI_STABLE_VERSION = '26.3.0'
-
+export const NODE_FFI_MIN_VERSION = '26.3.0'
+/** @deprecated This is the minimum supported version. The API remains experimental. */
+export const NODE_FFI_STABLE_VERSION = NODE_FFI_MIN_VERSION
 export const t: KoffiT = koffiT
 
-const nodeMajor = parseInt(process.versions.node.split('.')[0] ?? '0', 10)
-const nodeMinor = parseInt(process.versions.node.split('.')[1] ?? '0', 10)
+type NodeFFIModule = typeof import('node:ffi')
+type NodeFFIDynamicLibrary = import('node:ffi').DynamicLibrary
+type NodeFFISignature = import('node:ffi').FunctionSignature
+type NativeType = import('node:ffi').ReturnType
 
-type FfiState = 'unavailable' | 'needs-flag' | 'available-but-incomplete' | 'available'
+const [major = 0, minor = 0] = process.versions.node.split('.').map(Number)
+const nodeFfi = major > 26 || (major === 26 && minor >= 3)
+  ? process.getBuiltinModule('node:ffi')
+  : undefined
 
-interface NodeFFISignature {
-  arguments: readonly string[]
-  return: string
-}
-
-interface NodeFFIDynamicLibrary {
-  readonly functions: Record<string, (...args: unknown[]) => unknown>
-  readonly symbols: Record<string, bigint>
-  getFunction(name: string, signature: NodeFFISignature): (...args: unknown[]) => unknown
-  getFunctions(definitions: Record<string, NodeFFISignature>): Record<string, (...args: unknown[]) => unknown>
-  registerCallback(signature?: NodeFFISignature, callback?: (...args: unknown[]) => unknown): bigint
-  unregisterCallback(pointer: bigint): void
-  close(): void
-  readonly path: string
-  [Symbol.dispose](): void
-}
-
-interface NodeFFIModule {
-  dlopen(path: string, definitions: Record<string, NodeFFISignature>): {
-    lib: NodeFFIDynamicLibrary
-    functions: Record<string, (...args: unknown[]) => unknown>
-  }
-  toString(pointer: bigint): string | null
-}
-
-let nodeFfi: NodeFFIModule | null = null
-
-async function detectNodeFFI(): Promise<FfiState> {
-  if (nodeMajor < 26) return 'unavailable'
-
-  try {
-    // @ts-expect-error — node:ffi has no published type definitions yet
-    const mod = (await import('node:ffi')) as { default: NodeFFIModule } & NodeFFIModule
-    nodeFfi = (mod.default ?? mod) as NodeFFIModule
-    return (nodeMajor > 26 || (nodeMajor === 26 && nodeMinor >= 3)) ? 'available' : 'available-but-incomplete'
-  } catch (e: unknown) {
-    const code = (e as NodeJS.ErrnoException).code
-    if (code === 'ERR_EXPERIMENTAL_FEATURE_NOT_ENABLED') return 'needs-flag'
-    if (code === 'ERR_UNKNOWN_BUILTIN_MODULE' && nodeMajor >= 26) return 'needs-flag'
-    return 'unavailable'
-  }
-}
-
-const ffiState = await detectNodeFFI()
-
-if (ffiState === 'needs-flag') throw new Error(
-  '[unffi] Node.js native FFI is available in this version but requires the --experimental-ffi flag.\n' +
-  '  Run your script with: node --experimental-ffi <script.mjs>\n' +
-  '  Docs: https://nodejs.org/api/ffi.html',
-)
-
-if (ffiState === 'available-but-incomplete') {
-  process.emitWarning(
-    `node:ffi is available in Node ${process.versions.node} but its function-call ABI is not ` +
-    'yet complete (wrapped functions report "expected 0 arguments"). Falling back to koffi. ' +
-    `Upgrade to Node ${NODE_FFI_STABLE_VERSION} or later once node:ffi stabilises.`,
-    'UnffiWarning',
-  )
-}
-
-const coreNodeFfiTypes: Record<string, string> = {
+const coreNodeFfiTypes: Record<CTypeKind, NativeType> = {
   void:     'void',
   bool:     'bool',
   i8:       'i8',      i16: 'i16',   i32: 'i32',   i64: 'i64',
@@ -87,30 +36,35 @@ const coreNodeFfiTypes: Record<string, string> = {
   pointer:  'pointer',
   buffer:   'buffer',
   function: 'function',
-  // koffi compatibility types
-  'koffi:uintptr': 'u64',
-  'koffi:intptr':  'i64',
-  'koffi:str16':   'string',
 }
 
-function nodeFfiTypeFor(kind: string): string {
+function nodeFfiTypeFor(kind: CTypeKind): NativeType {
   const mapped = coreNodeFfiTypes[kind]
   if (mapped !== undefined) return mapped
   throw new Error(`[unffi/node] Unsupported FFI type "${kind}". ${runtimeHint(kind, 'node')}`)
 }
 
+function argumentType(type: CType<unknown>) {
+  const kind = nodeFfiTypeFor(type.kind)
+  if (kind === 'void') throw new TypeError('[unffi/node] void is only valid as a return type')
+  return kind
+}
+
+function needsKoffi(type: CType<unknown>): boolean {
+  if (type.kind !== 'function') return type.kind.startsWith('koffi:')
+  const cb = type as CCallback<readonly CType<unknown>[], CType<unknown>>
+  return cb.argTypes.some(needsKoffi) || needsKoffi(cb.returnType)
+}
+
 type CallbackDef = { i: number; cb: CCallback<readonly CType<unknown>[], CType<unknown>> }
 
-function nativeDlopen<const S extends SymbolsSchema>(path: string, schema: S): InferLibrary<S> {
-  const ffi = nodeFfi as NodeFFIModule
-  if (!nodeFfi) throw new Error('[unffi/node] node:ffi module not loaded')
-
+function nativeDlopen<const S extends SymbolsSchema>(ffi: NodeFFIModule, path: string, schema: S): InferLibrary<S> {
   const ffiSchema: Record<string, NodeFFISignature> = {}
   const callbackDefs: Record<string, CallbackDef[]> = {}
 
   for (const [name, def] of Object.entries(schema)) {
     ffiSchema[name] = {
-      arguments: def.args.map((a: CType<unknown>) => nodeFfiTypeFor(a.kind)),
+      arguments: def.args.map(argumentType),
       return:     nodeFfiTypeFor(def.returns.kind),
     }
     const cbs = def.args
@@ -122,7 +76,7 @@ function nativeDlopen<const S extends SymbolsSchema>(path: string, schema: S): I
   }
 
   const { lib, functions } = ffi.dlopen(path, ffiSchema)
-  const liveCallbacks: bigint[] = []
+  const callbacks = new CallbackRegistry<bigint>()
   const symbols: Record<string, (...args: unknown[]) => unknown> = {}
 
   for (const [name, def] of Object.entries(schema)) {
@@ -139,48 +93,19 @@ function nativeDlopen<const S extends SymbolsSchema>(path: string, schema: S): I
       return r
     }
 
-    if (def.async) {
-      if (cbs) {
-        symbols[name] = (...callArgs: unknown[]) =>
-          Promise.resolve().then(() => {
-            const r = rawFn(...wrapCallbacks(ffi, lib, callArgs, cbs, liveCallbacks))
-            return convertResult(r)
-          })
-      } else if (needsWrap) {
-        symbols[name] = (...callArgs: unknown[]) =>
-          Promise.resolve().then(() => {
-            const r = rawFn(...callArgs)
-            return convertResult(r)
-          })
-      } else {
-        symbols[name] = (...callArgs: unknown[]) => Promise.resolve().then(() => rawFn(...callArgs))
-      }
-    } else {
-      if (cbs) {
-        symbols[name] = (...callArgs: unknown[]) => {
-          const r = rawFn(...wrapCallbacks(ffi, lib, callArgs, cbs, liveCallbacks))
-          return convertResult(r)
-        }
-      } else if (needsWrap) {
-        symbols[name] = (...callArgs: unknown[]) => {
-          const r = rawFn(...callArgs)
-          return convertResult(r)
-        }
-      } else {
-        symbols[name] = rawFn as (...a: unknown[]) => unknown
-      }
-    }
+    const invoke = cbs || needsWrap
+      ? (...args: unknown[]) => convertResult(rawFn(...(cbs ? wrapCallbacks(ffi, lib, args, cbs, callbacks) : args)))
+      : rawFn
+    symbols[name] = def.async
+      ? (...args: unknown[]) => Promise.resolve().then(() => invoke(...args))
+      : invoke
   }
 
-  // NO FinalizationRegistry on node:ffi callbacks. C owns the
-  // function pointer indefinitely; GC-driven unregister races with a live
-  // C-side caller. Lifetime is bound to the library, freed in close().
   let closed = false
   function close() {
     if (closed) return  // idempotent: safe to call after `using` already disposed
     closed = true
-    for (const h of liveCallbacks) lib.unregisterCallback(h)
-    liveCallbacks.length = 0
+    callbacks.close(handle => lib.unregisterCallback(handle))
     lib.close()
   }
 
@@ -202,11 +127,17 @@ function wrapCallbacks(
   lib: NodeFFIDynamicLibrary,
   args: unknown[],
   defs: CallbackDef[],
-  liveCallbacks: bigint[],
+  callbacks: CallbackRegistry<bigint>,
 ): unknown[] {
-  const wrapped = [...args]
+  const wrapped = args
   for (const { i, cb } of defs) {
     const userFn = args[i] as (...a: unknown[]) => unknown
+    const cache = callbacks.forType(cb)
+    const existing = cache.get(userFn)
+    if (existing !== undefined) {
+      wrapped[i] = existing
+      continue
+    }
     const cbCstrIdx = cb.argTypes
       .map((a: CType<unknown>, j: number) => (a.kind === 'cstring' ? j : -1))
       .filter((j: number) => j !== -1)
@@ -223,12 +154,12 @@ function wrapCallbacks(
 
     const handle = lib.registerCallback(
       {
-        arguments: cb.argTypes.map((a: CType<unknown>) => nodeFfiTypeFor(a.kind)),
+        arguments: cb.argTypes.map(argumentType),
         return:     nodeFfiTypeFor(cb.returnType.kind),
       },
-      wrappedFn,
+      wrappedFn as (...args: unknown[]) => number | bigint | void,
     )
-    liveCallbacks.push(handle)
+    cache.set(userFn, handle)
     wrapped[i] = handle
   }
   return wrapped
@@ -237,6 +168,8 @@ function wrapCallbacks(
 export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): InferLibrary<S> {
   const resolvedPath = resolveLibraryPathSync(path, { extensions: [...libraryExtensions(), '.node'] })
   if (resolvedPath.endsWith('.node')) return napiDlopen(resolvedPath, schema)
-  if (ffiState === 'available') return nativeDlopen(resolvedPath, schema)
+  if (nodeFfi && !Object.values(schema).some(def => def.args.some(needsKoffi) || needsKoffi(def.returns))) {
+    return nativeDlopen(nodeFfi, resolvedPath, schema)
+  }
   return koffiDlopen(resolvedPath, schema)
 }

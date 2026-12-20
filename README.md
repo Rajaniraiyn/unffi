@@ -46,17 +46,33 @@ lib.symbols.on_greet((msg) => console.log(msg), 'unffi')
 
 | Runtime | FFI backend | Notes |
 |---------|-------------|-------|
-| Bun | `bun:ffi` | Zero overhead, native types |
+| Bun | `bun:ffi` | Direct calls for simple signatures |
 | Deno | `Deno.dlopen` | `usize`/`isize` platform types |
-| Node.js | `node:ffi` (Node 26+) → koffi | koffi is an optional peer dep, installed automatically |
+| Node.js | Experimental `node:ffi` (26.3+) or Koffi | Koffi is an optional dependency |
 
 ## How it works
 
-`unffi` ships separate adapter modules for each runtime and uses `package.json` export conditions (`"bun"`, `"deno"`, `"node"`) so the runtime loads the right adapter with no branching in your code. Each adapter translates the shared `t.xxx` type tokens into whatever representation that runtime expects — `bun:ffi` type strings, `Deno.NativeType`, or koffi signatures. On Node 26+, the native `node:ffi` module is preferred; koffi is the fallback for older Node versions.
+`unffi` ships separate adapter modules for each runtime and uses `package.json` export conditions (`"bun"`, `"deno"`, `"node"`) so the runtime loads the right adapter with no branching in your code. Each adapter translates the shared `t.xxx` type tokens into whatever representation that runtime expects — `bun:ffi` type strings, `Deno.NativeType`, or koffi signatures. On Node 26.3 and later, unffi prefers [experimental native FFI](https://nodejs.org/api/ffi.html) when available. It loads Koffi on demand if native FFI is unavailable or the schema uses `t.koffi` types.
+
+Reuse the same callback function and `t.fn` token to share a native registration within a library. Registrations stay alive until `close()`. Stop native callers and await pending calls before closing the library.
+
+Symbols marked `async: true` return promises. Bun and native Node calls can still block the calling thread. Deno and Koffi support offloading calls.
+
+## Reusable schemas
+
+Use `defineSchema` to keep argument tuples intact and `pickSymbols` to load a subset. On 64-bit targets, `t.usize` and `t.isize` accept bigints. Use `t.bytes`, `t.utf16` or `t.view<Int32Array>()` to constrain buffer arguments. The caller is responsible for buffer sizes and terminators.
+
+```ts
+import { dlopen, pickSymbols } from 'unffi'
+import { libmSchema } from 'unffi/linux/libm'
+
+await using math = await dlopen('libm.so.6', pickSymbols(libmSchema, 'sqrt', 'cos'))
+console.log(math.symbols.sqrt(25)) // 5
+```
 
 ## Runtime-specific types
 
-Import from `unffi/types` to access types not in the universal core.
+Import `t` from `unffi` for runtime extensions. The `unffi/types` entry provides the shared core.
 
 - `t.bun.i64_fast` — i64 as `number` instead of `bigint` when Bun can fit it safely
 - `t.deno.usize` / `t.deno.isize` — pointer-width integers on the current platform

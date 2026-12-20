@@ -1,13 +1,30 @@
-import koffi, { type IKoffiLib, type IKoffiCType } from 'koffi'
+import { CallbackRegistry } from './callbacks.js'
+import { createRequire } from 'node:module'
+import type koffi from 'koffi'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
 import type { CCallback, CType, CTypeKind, CoreT } from '../types.js'
 import { resolveLibraryPathSync } from '../paths.js'
 import { t as coreT } from '../types.js'
 import { runtimeHint } from './hints.js'
 
+export type { CType, CCallback, CTypeKind, Ptr, InferCType, InferTuple, CoreT } from '../types.js'
+export { defineSchema, pickSymbols } from '../types.js'
+export type { InferArgs, InferResult, SymbolDef, SymbolsSchema, InferSymbolFn } from '../define.js'
 export type { InferLibrary }
 
-type KoffiTypeSpec = Parameters<IKoffiLib['symbol']>[1]
+const require = createRequire(import.meta.url)
+let loaded: typeof koffi | undefined
+function getKoffi(): typeof koffi {
+  try {
+    return loaded ??= require('koffi')
+  } catch (cause) {
+    throw new Error('[unffi/node] Could not load the optional koffi backend. Install koffi for this platform.', { cause })
+  }
+}
+
+type KoffiTypeSpec = Parameters<typeof koffi.sizeof>[0]
+type NativeType = Exclude<KoffiTypeSpec, string>
+type CallbackHandle = ReturnType<typeof koffi.register>
 
 type KoffiStructDef = Parameters<typeof koffi.struct>[0] extends infer P
   ? P extends Record<string, unknown> ? P : Record<string, KoffiTypeSpec>
@@ -16,9 +33,9 @@ type KoffiStructDef = Parameters<typeof koffi.struct>[0] extends infer P
 // koffi.d.ts overlapping overloads make Parameters<typeof koffi.array>[2] resolve wrong
 type KoffiArrayHint = 'Array' | 'Typed' | 'String'
 
-const nativeKoffiType = new WeakMap<CType<unknown>, IKoffiCType>()
+const nativeKoffiType = new WeakMap<CType<unknown>, NativeType>()
 
-function brand<T>(native: IKoffiCType): CType<T> {
+function brand<T>(native: NativeType): CType<T> {
   const ct = { kind: 'koffi:native' as CTypeKind } as CType<T>
   nativeKoffiType.set(ct as CType<unknown>, native)
   return ct
@@ -92,18 +109,17 @@ function resolveKind(kind: string): KoffiTypeSpec {
   if (kind in coreKoffiTypes) return coreKoffiTypes[kind as keyof typeof coreKoffiTypes]
   if (kind in koffiNamedExtras) return koffiNamedExtras[kind]!
   if (kind === 'function') return 'void *'
-  if (kind === 'koffi:native') throw new Error('[unffi/koffi] Internal: koffi:native type missing IKoffiCType payload')
+  if (kind === 'koffi:native') throw new Error('[unffi/koffi] Internal: koffi:native type missing NativeType payload')
   throw new Error(`[unffi/koffi] Unsupported FFI type "${kind}". ${runtimeHint(kind, 'node')}`)
 }
 
 function toSpec(ref: CType<unknown> | KoffiTypeSpec): KoffiTypeSpec {
   if (typeof ref === 'string') return ref
-  if (ref !== null && typeof ref === 'object' && '__brand' in (ref as object)) return ref as IKoffiCType
-  return getKoffiType(ref as CType<unknown>)
+  return 'kind' in ref ? getKoffiType(ref) : ref
 }
 
-function asPointer(ref: CType<unknown> | KoffiTypeSpec): IKoffiCType {
-  return koffi.pointer(toSpec(ref))
+function asPointer(ref: CType<unknown> | KoffiTypeSpec): NativeType {
+  return getKoffi().pointer(toSpec(ref))
 }
 
 function shouldNormalizeBigIntReturn(type: CType<unknown>): boolean {
@@ -127,52 +143,52 @@ const koffiExtensions: KoffiT['koffi'] = {
 
   struct<T>(a: string | KoffiStructDef, b?: KoffiStructDef): CType<T> {
     const native = (typeof a === 'string')
-      ? koffi.struct(a, b!)
-      : koffi.struct(a as KoffiStructDef)
+      ? getKoffi().struct(a, b!)
+      : getKoffi().struct(a as KoffiStructDef)
     return brand<T>(native)
   },
 
   array<T>(ref: CType<T> | KoffiTypeSpec, len: number, hint?: KoffiArrayHint): CType<T[]> {
     const native = hint === undefined
-      ? koffi.array(toSpec(ref), len)
-      : koffi.array(toSpec(ref), len, hint)
+      ? getKoffi().array(toSpec(ref), len)
+      : getKoffi().array(toSpec(ref), len, hint)
     return brand<T[]>(native)
   },
 
   pointer<T>(ref: CType<T> | KoffiTypeSpec): CType<T> {
-    return brand<T>(koffi.pointer(toSpec(ref)))
+    return brand<T>(getKoffi().pointer(toSpec(ref)))
   },
 
   out<T>(ref: CType<T> | KoffiTypeSpec): CType<[T]> {
-    return brand<[T]>(koffi.out(asPointer(ref)))
+    return brand<[T]>(getKoffi().out(asPointer(ref)))
   },
 
   inout<T>(ref: CType<T> | KoffiTypeSpec): CType<[T]> {
-    return brand<[T]>(koffi.inout(asPointer(ref)))
+    return brand<[T]>(getKoffi().inout(asPointer(ref)))
   },
 
   opaque(name?: string): CType<unknown> {
-    return brand<unknown>(name === undefined ? koffi.opaque() : koffi.opaque(name))
+    return brand<unknown>(name === undefined ? getKoffi().opaque() : getKoffi().opaque(name))
   },
 
   alias<T>(name: string, ref: CType<T> | KoffiTypeSpec): CType<T> {
-    return brand<T>(koffi.alias(name, toSpec(ref)))
+    return brand<T>(getKoffi().alias(name, toSpec(ref)))
   },
 
   encode(value: string, type: KoffiTypeSpec = 'str'): ArrayBuffer {
-    const slot = koffi.sizeof(type)
+    const slot = getKoffi().sizeof(type)
     const size = slot > 0 ? Math.max(slot, value.length + 1) : value.length + 1
     const buf  = new ArrayBuffer(size)
-    koffi.encode(buf, type, value)
+    getKoffi().encode(buf, type, value)
     return buf
   },
 
   decode<T>(ref: unknown, type: CType<T> | KoffiTypeSpec): T {
-    return koffi.decode(ref, toSpec(type)) as T
+    return getKoffi().decode(ref, toSpec(type)) as T
   },
 
-  free: koffi.free,
-  raw: koffi,
+  free(ref) { getKoffi().free(ref) },
+  get raw() { return getKoffi() },
 }
 
 export const t: KoffiT = Object.assign({}, coreT, { koffi: koffiExtensions })
@@ -183,25 +199,25 @@ let cbCounter = 0
 
 export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): InferLibrary<S> {
   const resolvedPath = resolveLibraryPathSync(path)
-  const lib = koffi.load(resolvedPath)
+  const lib = getKoffi().load(resolvedPath)
   const symbols: Record<string, (...args: unknown[]) => unknown> = {}
-  const registered: IKoffiCType[] = []
+  const callbacks = new CallbackRegistry<CallbackHandle>()
 
   for (const [name, def] of Object.entries(schema)) {
     // Per-callback proto-pointer types, indexed by arg position.
     const callbackDefs: CallbackDef[] = []
-    const cbPointerTypes: Record<number, IKoffiCType> = {}
+    const cbPointerTypes: Record<number, NativeType> = {}
 
     const argTypes: KoffiTypeSpec[] = def.args.map((a: CType<unknown>, i: number) => {
       if (a.kind === 'function') {
         const cb = a as CCallback<readonly CType<unknown>[], CType<unknown>>
         callbackDefs.push({ i, cb })
-        const proto = koffi.proto(
+        const proto = getKoffi().proto(
           `__unffi_cb_${name}_${i}_${++cbCounter}`,
           getKoffiType(cb.returnType),
           cb.argTypes.map((tt: CType<unknown>) => getKoffiType(tt)),
         )
-        const ptr = koffi.pointer(proto)
+        const ptr = getKoffi().pointer(proto)
         cbPointerTypes[i] = ptr
         return ptr
       }
@@ -220,13 +236,15 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
                 err ? reject(err) : resolve(normalizeReturnValue(returns, result)),
               ),
             )
-        : (...callArgs: unknown[]) => normalizeReturnValue(returns, fn(...callArgs))
+        : shouldNormalizeBigIntReturn(returns)
+          ? (...callArgs: unknown[]) => normalizeReturnValue(returns, fn(...callArgs))
+          : fn
       continue
     }
 
     symbols[name] = def.async
       ? (...callArgs: unknown[]) => {
-          const wrapped = wrapCallbacks(callArgs, callbackDefs, cbPointerTypes, registered)
+          const wrapped = wrapCallbacks(callArgs, callbackDefs, cbPointerTypes, callbacks)
           return new Promise<unknown>((resolve, reject) =>
             fn.async(...wrapped, (err: Error | null, result: unknown) =>
               err ? reject(err) : resolve(normalizeReturnValue(returns, result)),
@@ -235,22 +253,17 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
         }
       : (...callArgs: unknown[]) => normalizeReturnValue(
           returns,
-          fn(...wrapCallbacks(callArgs, callbackDefs, cbPointerTypes, registered)),
+          fn(...wrapCallbacks(callArgs, callbackDefs, cbPointerTypes, callbacks)),
         )
   }
 
-  // NO FinalizationRegistry on koffi callbacks. C owns the function
-  // pointer indefinitely (stored callbacks, signal handlers, etc.); GC-driven
-  // unregister races with a live C-side caller. Lifetime is bound to the
-  // library and released in close().
   let closed = false
   function close() {
     if (closed) return  // idempotent: safe to call after `using` already disposed
     closed = true
-    for (const reg of registered) {
-      try { koffi.unregister(reg as unknown as Parameters<typeof koffi.unregister>[0]) } catch { /* already gone */ }
-    }
-    registered.length = 0
+    callbacks.close(reg => {
+      try { getKoffi().unregister(reg) } catch { /* already gone */ }
+    })
     const maybeLib = lib as unknown as { unload?: () => void }
     if (typeof maybeLib.unload === 'function') maybeLib.unload()
   }
@@ -266,15 +279,21 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
 function wrapCallbacks(
   args: unknown[],
   defs: CallbackDef[],
-  ptrTypes: Record<number, IKoffiCType>,
-  registered: IKoffiCType[],
+  ptrTypes: Record<number, NativeType>,
+  callbacks: CallbackRegistry<CallbackHandle>,
 ): unknown[] {
   if (defs.length === 0) return args
-  const wrapped = [...args]
-  for (const { i } of defs) {
+  const wrapped = args
+  for (const { i, cb } of defs) {
     const userFn = args[i] as (...a: unknown[]) => unknown
-    const reg = koffi.register(userFn, ptrTypes[i]!)
-    registered.push(reg as unknown as IKoffiCType)
+    const cache = callbacks.forType(cb)
+    const existing = cache.get(userFn)
+    if (existing !== undefined) {
+      wrapped[i] = existing
+      continue
+    }
+    const reg = getKoffi().register(userFn, ptrTypes[i]!)
+    cache.set(userFn, reg)
     wrapped[i] = reg
   }
   return wrapped

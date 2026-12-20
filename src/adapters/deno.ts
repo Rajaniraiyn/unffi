@@ -1,9 +1,13 @@
+import { CallbackRegistry } from './callbacks.js'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
 import type { CCallback, CType, CTypeKind, CoreT } from '../types.js'
 import { libraryExtensions, resolveLibraryPath } from '../paths.js'
 import { t as coreT } from '../types.js'
 import { runtimeHint } from './hints.js'
 
+export type { CType, CCallback, CTypeKind, Ptr, InferCType, InferTuple, CoreT } from '../types.js'
+export { defineSchema, pickSymbols } from '../types.js'
+export type { InferArgs, InferResult, SymbolDef, SymbolsSchema, InferSymbolFn } from '../define.js'
 export type { InferLibrary }
 
 export interface DenoT extends CoreT {
@@ -156,11 +160,7 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
     throw e
   }
 
-  // NO FinalizationRegistry on UnsafeCallbacks. C may retain the
-  // pointer after the JS function becomes unreachable (stored handler,
-  // signal/atexit hook), so GC-driven free races with a live C-side caller.
-  // Lifetime is bound to the library, freed in close().
-  const callbacks = new Set<Deno.UnsafeCallback>()
+  const callbacks = new CallbackRegistry<Deno.UnsafeCallback>()
   const wrappedSymbols: Record<string, (...args: unknown[]) => unknown> = {}
 
   for (const [name, def] of Object.entries(schema)) {
@@ -182,7 +182,7 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
     }
 
     wrappedSymbols[name] = (...args: unknown[]) => {
-      const wrapped: unknown[] = [...args]
+      const wrapped = args
       const keepAlive: Uint8Array[] = []
 
       for (const i of cstringInIdx) {
@@ -198,6 +198,12 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
       for (const i of callbackIdx) {
         const cb     = def.args[i] as CCallback<readonly CType<unknown>[], CType<unknown>>
         const userFn = wrapped[i] as (...a: unknown[]) => unknown
+        const cache = callbacks.forType(cb)
+        const existing = cache.get(userFn)
+        if (existing !== undefined) {
+          wrapped[i] = existing.pointer
+          continue
+        }
 
         const cbCstrIdx = cb.argTypes
           .map((a, j) => (a.kind === 'cstring' ? j : -1))
@@ -229,22 +235,20 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
           } as Deno.UnsafeCallbackDefinition,
           inner as Deno.UnsafeCallbackFunction,
         )
-        callbacks.add(unsafeCb)
+        cache.set(userFn, unsafeCb)
         wrapped[i] = unsafeCb.pointer
       }
 
       const result = rawFn(...wrapped)
 
-      if (returnsCstring) {
-        if (result instanceof Promise) {
-          return result.then((r) => decodeCStringResult(r as Deno.PointerValue))
-        }
-        return decodeCStringResult(result as Deno.PointerValue)
+      // Native code receives only a pointer. Retain its backing bytes until
+      // the nonblocking call finishes and any aliased result has been read.
+      function finish(value: unknown) {
+        const decoded = returnsCstring ? decodeCStringResult(value as Deno.PointerValue) : value
+        keepAlive.length = 0
+        return decoded
       }
-
-      // Touch keepAlive after the call so the optimiser cannot drop it.
-      void keepAlive.length
-      return result
+      return result instanceof Promise ? result.then(finish) : finish(result)
     }
   }
 
@@ -252,8 +256,7 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
   function close() {
     if (closed) return  // idempotent: safe to call after `using` already disposed
     closed = true
-    for (const cb of callbacks) cb.close()
-    callbacks.clear()
+    callbacks.close(cb => cb.close())
     lib.close()
   }
 

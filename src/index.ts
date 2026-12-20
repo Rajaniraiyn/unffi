@@ -1,8 +1,9 @@
 // Fallback entry for environments that don't resolve export conditions.
 // Bun, Deno, and Node should get their dedicated adapters via package.json exports.
 export { t } from './types.js'
-export type { CType, CCallback, CTypeKind, Ptr, InferCType, InferTuple } from './types.js'
-export type { SymbolDef, SymbolsSchema, InferLibrary, InferSymbolFn } from './define.js'
+export type { CType, CCallback, CTypeKind, CoreT, Ptr, InferCType, InferTuple } from './types.js'
+export { defineSchema, pickSymbols } from './types.js'
+export type { InferArgs, InferResult, SymbolDef, SymbolsSchema, InferLibrary, InferSymbolFn } from './define.js'
 
 import type { SymbolsSchema, InferLibrary } from './define.js'
 

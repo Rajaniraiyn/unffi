@@ -9,6 +9,7 @@
     "src/define.ts",
     "src/paths.ts",
     "src/adapters/hints.ts",
+    "src/adapters/callbacks.ts",
     "src/adapters/deno.ts",
     "src/adapters/napi.ts"
   ]

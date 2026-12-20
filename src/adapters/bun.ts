@@ -1,10 +1,14 @@
-import { dlopen as bunDlopen, FFIType, JSCallback, CString, ptr as bunPtr } from 'bun:ffi'
+import { CallbackRegistry } from './callbacks.js'
+import { dlopen as bunDlopen, FFIType, JSCallback, CString, type Pointer } from 'bun:ffi'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
 import type { CCallback, CType, CTypeKind, CoreT } from '../types.js'
 import { resolveLibraryPathSync } from '../paths.js'
 import { t as coreT } from '../types.js'
 import { runtimeHint } from './hints.js'
 
+export type { CType, CCallback, CTypeKind, Ptr, InferCType, InferTuple, CoreT } from '../types.js'
+export { defineSchema, pickSymbols } from '../types.js'
+export type { InferArgs, InferResult, SymbolDef, SymbolsSchema, InferSymbolFn } from '../define.js'
 export type { InferLibrary }
 
 export interface BunT extends CoreT {
@@ -82,12 +86,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
   }
 
   const lib = bunDlopen(resolvedPath, bunSymbols)
-  // NO FinalizationRegistry around JSCallbacks. C owns the function
-  // pointer indefinitely — a library can stash a callback (logger, atexit,
-  // signal handler) and invoke it long after the JS function is unreachable.
-  // GC-driven free would race with a live C-side pointer → use-after-free.
-  // Lifetime is bound to the library and freed in close().
-  const callbacks = new Map<string, JSCallback>()
+  const callbacks = new CallbackRegistry<JSCallback>()
 
   const symbols: Record<string, (...args: unknown[]) => unknown> = {}
 
@@ -97,9 +96,6 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
     const cstringInIdx = def.args
       .map((a: CType<unknown>, i: number) => (a.kind === 'cstring'  ? i : -1))
       .filter((i: number) => i !== -1)
-    const bufferInIdx = def.args
-      .map((a: CType<unknown>, i: number) => (a.kind === 'buffer'   ? i : -1))
-      .filter((i: number) => i !== -1)
     const callbackIdx = def.args
       .map((a: CType<unknown>, i: number) => (a.kind === 'function' ? i : -1))
       .filter((i: number) => i !== -1)
@@ -107,32 +103,30 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
 
     if (
       cstringInIdx.length === 0 &&
-      bufferInIdx.length  === 0 &&
       callbackIdx.length  === 0 &&
       !returnsCstring
     ) {
-      symbols[name] = rawFn
+      symbols[name] = def.async ? async (...args: unknown[]) => rawFn(...args) : rawFn
       continue
     }
 
-    symbols[name] = (...args: unknown[]) => {
-      const wrapped = [...args]
+    const invoke = (...args: unknown[]) => {
+      const wrapped = args
 
       for (const i of cstringInIdx) {
         const v = wrapped[i]
         if (typeof v === 'string') wrapped[i] = Buffer.from(v + '\0')
       }
 
-      for (const i of bufferInIdx) {
-        const v = wrapped[i]
-        if (v != null && typeof v === 'object' && ArrayBuffer.isView(v) && v.byteLength > 0) {
-          wrapped[i] = bunPtr(v as NodeJS.TypedArray)
-        }
-      }
-
       for (const i of callbackIdx) {
         const cb     = def.args[i] as CCallback<readonly CType<unknown>[], CType<unknown>>
         const userFn = wrapped[i] as (...a: unknown[]) => unknown
+        const cache = callbacks.forType(cb)
+        const existing = cache.get(userFn)
+        if (existing !== undefined) {
+          wrapped[i] = existing.ptr
+          continue
+        }
         const cbCstrIdx = cb.argTypes
           .map((a: CType<unknown>, j: number) => (a.kind === 'cstring' ? j : -1))
           .filter((j: number) => j !== -1)
@@ -142,7 +136,9 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
           : (...cbArgs: unknown[]) => {
               for (const j of cbCstrIdx) {
                 const p = cbArgs[j]
-                cbArgs[j] = p == null ? null : new CString(p as number & { __pointer__: null }).toString()
+                cbArgs[j] = typeof p === 'number'
+                  ? new CString(p as Pointer).toString()
+                  : p == null ? null : String(p)
               }
               return userFn(...cbArgs)
             }
@@ -151,7 +147,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
           args:    cb.argTypes.map((a: CType<unknown>) => getFFIType(a.kind)),
           returns: getFFIType(cb.returnType.kind),
         })
-        callbacks.set(`${name}:${i}`, jsCb)
+        cache.set(userFn, jsCb)
         wrapped[i] = jsCb.ptr
       }
 
@@ -165,14 +161,14 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
       }
       return result
     }
+    symbols[name] = def.async ? async (...args: unknown[]) => invoke(...args) : invoke
   }
 
   let closed = false
   function close() {
     if (closed) return  // idempotent: safe to call after `using` already disposed
     closed = true
-    for (const cb of callbacks.values()) cb.close()
-    callbacks.clear()
+    callbacks.close(cb => cb.close())
     lib.close()
   }
 

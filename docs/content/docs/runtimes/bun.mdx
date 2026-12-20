@@ -83,9 +83,9 @@ lib.symbols.sort(new Int32Array(10), 10, (a, b) => {
 
 The callback's `a` and `b` are typed as `number` from `t.i32`.
 
-## Async / nonblocking calls
+## Async calls
 
-Mark slow symbols `async: true` to run them on a thread pool:
+Mark a symbol `async: true` to receive a promise. Bun can still execute the native call synchronously. Use a worker if the call would block the event loop.
 
 ```ts twoslash
 import { dlopen, t } from 'unffi'
