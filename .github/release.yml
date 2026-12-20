@@ -12,3 +12,5 @@ changelog:
       labels: [perf, performance]
     - title: Internal
       labels: [chore, refactor, docs, ci]
+    - title: Other changes
+      labels: ['*']
