@@ -226,7 +226,7 @@ function splitArgs(args: string): string[] {
   return result
 }
 
-function formatDefines(defines: HeaderSource['defines']): string[] {
+export function formatDefines(defines: HeaderSource['defines']): string[] {
   if (!defines) return []
   return Object.entries(defines).map(([key, value]) => {
     if (value === true) return `-D${key}`
