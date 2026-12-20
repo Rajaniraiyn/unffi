@@ -8,6 +8,7 @@
     "self.d.ts",
     "src/index.ts",
     "src/runtime.ts",
+    "src/mapper.ts",
     "src/unplugin.ts",
     "src/generator/**/*.ts",
     "src/linux.ts",

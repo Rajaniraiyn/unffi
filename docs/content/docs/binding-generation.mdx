@@ -5,6 +5,62 @@ description: Generate typed modules from C and C++ headers.
 
 UnFFI can generate binding modules from project-local `.h` and `.hpp` files. The same generator core backs shipped OS bindings and the `unffi/unplugin` integration.
 
+## TypeScript 7.1 and editor support
+
+Install UnFFI and make Node and Clang available on your editor's PATH. Add
+[`contentMappers`](https://www.typescriptlang.org/docs/handbook/content-mappers/introduction.html)
+at the top level of the consuming project's config.
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "preserve",
+    "strict": true,
+    "noEmit": true
+  },
+  "contentMappers": [{ "package": "unffi" }]
+}
+```
+
+Use `bun check --runExternalCode` in a trusted project. In VS Code, use a TypeScript
+7.1 or later language server, trust the workspace and allow content mappers
+(`js/ts.contentMappers.enabled`). Hover over a call to see its signature or use
+Go to Definition on a symbol to jump to its C declaration.
+
+The mapper accepts `.h`, `.c`, `.hh`, `.hpp`, `.hxx`, `.cc`, `.cpp` and `.cxx`.
+It treats `.h` as C by default. For C++ headers use C linkage for exported functions.
+Narrow the extension list when another mapper handles some of these files.
+
+```json
+{
+  "contentMappers": [
+    {
+      "package": "unffi",
+      "extensions": [".h", ".c"],
+      "options": { "includeDirs": ["native/include"], "defines": { "USE_MATH": 1 } }
+    }
+  ]
+}
+```
+
+The mapper reads unsaved source text and resolves include directories from the config directory.
+Only functions declared in the imported file become bindings. Changes to included headers may
+require reopening the source. The mapper provides types and navigation. Execution needs a
+loader or bundler plugin and a compiled library.
+
+## Custom build tools
+
+`transformSource` from `unffi/generator` accepts a file name, source text, options and
+an output format. It returns generated code, source spans and parser diagnostics. The default
+format is TypeScript. Use JavaScript when the bundler expects executable code.
+
+```ts
+import { transformSource } from 'unffi/generator'
+
+const { text, diagnostics } = transformSource('math.h', 'int add(int, int);', {}, 'javascript')
+```
+
 ## Bundler plugin
 
 Install Clang and the optional bundler peer to generate virtual modules. Applications that only call native libraries can omit both.
