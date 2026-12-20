@@ -10,15 +10,11 @@ macOS modules use canonical system library and framework paths, including dyld s
 CoreFoundation exposes system time and runtime type identifiers without Objective-C or Swift.
 
 ```ts
-import { openCoreFoundation } from 'unffi/macos/CoreFoundation'
-
-if (process.platform !== 'darwin') process.exit(0)
-
-await using cf = await openCoreFoundation()
+import { CFAbsoluteTimeGetCurrent, CFStringGetTypeID } from 'unffi/system/macos/CoreFoundation'
 
 console.log({
-  absoluteTimeSecondsSince2001: cf.symbols.CFAbsoluteTimeGetCurrent(),
-  cfStringType: cf.symbols.CFStringGetTypeID(),
+  absoluteTimeSecondsSince2001: CFAbsoluteTimeGetCurrent(),
+  cfStringType: CFStringGetTypeID(),
 })
 ```
 
@@ -27,14 +23,10 @@ console.log({
 `SecRandomCopyBytes` writes cryptographic bytes into a caller-owned `Uint8Array`.
 
 ```ts
-import { openSecurity } from 'unffi/macos/Security'
-
-if (process.platform !== 'darwin') process.exit(0)
-
-await using security = await openSecurity()
+import { SecRandomCopyBytes } from 'unffi/system/macos/Security'
 
 const bytes = new Uint8Array(32)
-const status = security.symbols.SecRandomCopyBytes(null, BigInt(bytes.byteLength), bytes)
+const status = SecRandomCopyBytes(null, BigInt(bytes.byteLength), bytes)
 if (status !== 0) throw new Error(`SecRandomCopyBytes failed: ${status}`)
 ```
 
@@ -45,17 +37,13 @@ Use `crypto.getRandomValues` for portable app code. This example shows the nativ
 `libSystem` provides libc-style process and string helpers.
 
 ```ts
-import { openLibSystem } from 'unffi/macos/libSystem'
-
-if (process.platform !== 'darwin') process.exit(0)
-
-await using libSystem = await openLibSystem()
+import { getpid, strlen, strcmp, atoi } from 'unffi/system/macos/libSystem'
 
 console.log({
-  pid: libSystem.symbols.getpid(),
-  nativeLength: libSystem.symbols.strlen('native-unffi'),
-  order: libSystem.symbols.strcmp('apple', 'banana'),
-  answer: libSystem.symbols.atoi('42'),
+  pid: getpid(),
+  nativeLength: strlen('native-unffi'),
+  order: strcmp('apple', 'banana'),
+  answer: atoi('42'),
 })
 ```
 

@@ -37,3 +37,23 @@ for (const code of [schema, wasm, metadata, native]) {
   assert.doesNotMatch(code, /FinalizationRegistry|WeakRef|already tracked/)
 }
 assert.match(native, /libm\.so/)
+
+const shared = await bundle('unffi/system/linux/libm', 'hypot', 'node')
+assert.match(shared, /libm\.so/)
+assert.doesNotMatch(shared, /bun:ffi|Deno\.dlopen|sqlite3_open|unplugin/)
+
+// Check every platform without opening a foreign library on the build host.
+const { exports: paths } = await Bun.file('package.json').json()
+const scan = new Bun.Transpiler({ loader: 'js' })
+for (const key of Object.keys(paths)) {
+  if (!/^\.\/(linux|macos|windows)\//.test(key)) continue
+  const name = key.slice(2)
+  const metadata = await import('unffi/' + name)
+  const schema = Object.keys(metadata).find((k) => k.endsWith('Schema'))
+  const entry = import.meta.resolve('unffi/system/' + name)
+  assert.deepEqual(
+    scan.scan(await Bun.file(new URL(entry)).text()).exports.sort(),
+    Object.keys(metadata[schema]).sort(),
+    name,
+  )
+}

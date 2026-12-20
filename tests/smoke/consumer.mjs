@@ -13,6 +13,10 @@ try {
     join(cwd, 'index.mts'),
     `import { dlopen, t } from 'unffi'
 const lib = dlopen('math', { square: { args: [t.i32], returns: t.i32 } })
+import { hypot } from "unffi/system/linux/libm"
+const norm: number = hypot(3,4)
+// @ts-expect-error The shared binding retains its numeric arguments.
+hypot("3",4)
 const result: number = lib.symbols.square(4)
 // @ts-expect-error Argument types must survive an omitted optional dependency.
 lib.symbols.square('4')

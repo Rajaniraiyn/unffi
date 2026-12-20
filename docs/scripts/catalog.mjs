@@ -14,7 +14,15 @@ for (const path of Object.keys(pkg.exports).sort()) {
   const schema = Object.keys(module).find((name) => name.endsWith('Schema'))
   if (!opener || !schema) throw new Error(`Missing binding metadata in ${path}`)
   for (const [name, def] of Object.entries(module[schema])) {
-    bindings.push({ platform, library, opener, name, args: def.args.map(label), result: label(def.returns) })
+    bindings.push({
+      platform,
+      library,
+      opener,
+      module: `unffi/system/${platform}/${library}`,
+      name,
+      args: def.args.map(label),
+      result: label(def.returns),
+    })
   }
 }
 await writeFile(new URL('../lib/bindings.generated.json', import.meta.url), JSON.stringify(bindings))

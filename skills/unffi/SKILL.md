@@ -9,7 +9,7 @@ Identify the installed version, runtime, OS and architecture. Check the package 
 
 ## Choose a binding
 
-- For a system library, look up the exact function and platform in the [binding catalog](https://unffi.rajaniraiyn.dev/bindings.json). Import the narrow module, for example `unffi/linux/libm`. Its opener binds the whole schema. For a library missing optional exports, use `pickSymbols` with `dlopen`.
+- For a system library, look up the exact function and platform in the [binding catalog](https://unffi.rajaniraiyn.dev/bindings.json). Use named imports such as `import { hypot } from 'unffi/system/linux/libm'`. For scoped disposal use `openLibm` from `unffi/linux/libm`. Both bind the full schema. For a library missing optional exports, use `pickSymbols` with `dlopen`.
 - For a project library, read its public header and build flags. Check the exported C name, calling convention, integer widths, pointer depth and ownership. Request a missing prototype before calling an unknown function. For C++ classes or variadic functions, prefer a fixed-signature C wrapper.
 - For direct imports like `import { add } from './math.h' with { type: 'ffi' }`, check for the TypeScript 7.1 content mapper and a separate loader (`bun --preload unffi/register`, Node 26 with `--import unffi/register`, or a build plugin). Call `add` directly. Set `compile: true` only in the build plugin or place a same-name shared library beside the source. For Rust and Zig import a matching C header beside the source.
 - For many declarations, use [header generation](https://unffi.rajaniraiyn.dev/llms.mdx/docs/binding-generation/content.md) at build time. Review diagnostics and generated types against the target headers. Keep `unffi/unplugin` out of application imports.

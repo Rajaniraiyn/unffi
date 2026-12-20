@@ -1,0 +1,30 @@
+import { moduleSymbols } from '../binding.js'
+import { openLibc } from './libc.js'
+
+export const {
+  getpid,
+  getppid,
+  getpgrp,
+  getpagesize,
+  getuid,
+  geteuid,
+  getgid,
+  getegid,
+  isatty,
+  abs,
+  tolower,
+  toupper,
+  strlen,
+  strcmp,
+  strcasecmp,
+  strncmp,
+  strncasecmp,
+  strspn,
+  strcspn,
+  strnlen,
+  atoi,
+  atof,
+  atoll,
+  memcmp,
+  gethostname,
+} = moduleSymbols(await openLibc())

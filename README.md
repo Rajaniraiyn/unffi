@@ -34,6 +34,16 @@ or `node --import unffi/register main.ts` on Node 26. Both loaders need Zig or C
 Set `ZIG` to use Zig explicitly. Its bundled Clang frontend also handles editor snapshots.
 Manual schemas, system bindings and prebuilt bundles need neither compiler.
 
+## System functions
+
+```ts
+import { hypot } from 'unffi/system/linux/libm'
+
+console.log(hypot(3, 4)) // 5
+```
+
+The module opens one library on first import. For a custom path or scoped disposal, use `await using lib = await openLibm(path)` from `unffi/linux/libm`.
+
 ## Manual schemas
 
 ```ts

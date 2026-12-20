@@ -141,8 +141,8 @@ export function BindingBrowser() {
           </span>
         </div>
         {rows.slice(0, limit).map((b) => {
-          const path = 'unffi/' + b.platform + '/' + b.library
-          const snippet = `import { ${b.opener} } from '${path}'\n\nawait using lib = await ${b.opener}()\nconst { ${b.name} } = lib.symbols`
+          const path = b.module
+          const snippet = `import { ${b.name} } from '${path}'`
           return (
             <div className="binding-row" role="row" key={path + '/' + b.name}>
               <code role="cell">

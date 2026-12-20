@@ -3,24 +3,25 @@ title: Windows
 description: kernel32, advapi32, and user32.
 ---
 
-Windows modules use portable core types only. Wide-string and COM-heavy APIs are held back until UnFFI has a cross-runtime ownership and UTF-16 story.
+Use a null-terminated UTF-16 buffer for wide strings and ASCII input for the ANSI examples.
 
 ## kernel32
 
 `GetTickCount64()` is kernel uptime in milliseconds, not `Date.now()` or `performance.now()`.
 
 ```ts
-import { openKernel32 } from 'unffi/windows/kernel32'
-
-if (process.platform !== 'win32') process.exit(0)
-
-await using kernel32 = await openKernel32()
+import {
+  GetCurrentProcessId,
+  GetCurrentThreadId,
+  GetTickCount64,
+  lstrlenA,
+} from 'unffi/system/windows/kernel32'
 
 console.log({
-  processId: kernel32.symbols.GetCurrentProcessId(),
-  threadId: kernel32.symbols.GetCurrentThreadId(),
-  uptimeMs: kernel32.symbols.GetTickCount64(),
-  nativeStringLength: kernel32.symbols.lstrlenA('native-unffi'),
+  processId: GetCurrentProcessId(),
+  threadId: GetCurrentThreadId(),
+  uptimeMs: GetTickCount64(),
+  nativeStringLength: lstrlenA('native-unffi'),
 })
 ```
 
@@ -29,15 +30,11 @@ console.log({
 `GetUserNameA` demonstrates a common Win32 pattern: allocate an output buffer and pass its length by reference.
 
 ```ts
-import { openAdvapi32 } from 'unffi/windows/advapi32'
-
-if (process.platform !== 'win32') process.exit(0)
-
-await using advapi32 = await openAdvapi32()
+import { GetUserNameA } from 'unffi/system/windows/advapi32'
 
 const name = new Uint8Array(257)
 const size = new Uint32Array([name.byteLength])
-const ok = advapi32.symbols.GetUserNameA(name, size)
+const ok = GetUserNameA(name, size)
 if (ok === 0) throw new Error('GetUserNameA failed')
 
 const username = new TextDecoder().decode(name.subarray(0, Math.max(0, (size[0] ?? 1) - 1)))
@@ -50,19 +47,15 @@ This uses the ANSI `A` variant. Keep inputs ASCII unless the binding explicitly 
 `user32` exposes desktop metrics and settings that do not have a direct JavaScript equivalent.
 
 ```ts
-import { openUser32 } from 'unffi/windows/user32'
-
-if (process.platform !== 'win32') process.exit(0)
+import { GetSystemMetrics, GetDoubleClickTime } from 'unffi/system/windows/user32'
 
 const SM_CXSCREEN = 0
 const SM_CYSCREEN = 1
 
-await using user32 = await openUser32()
-
 console.log({
-  screenWidth: user32.symbols.GetSystemMetrics(SM_CXSCREEN),
-  screenHeight: user32.symbols.GetSystemMetrics(SM_CYSCREEN),
-  doubleClickTimeMs: user32.symbols.GetDoubleClickTime(),
+  screenWidth: GetSystemMetrics(SM_CXSCREEN),
+  screenHeight: GetSystemMetrics(SM_CYSCREEN),
+  doubleClickTimeMs: GetDoubleClickTime(),
 })
 ```
 
@@ -71,13 +64,12 @@ Headless Windows runners may report different display metrics than a desktop ses
 ## Wide strings, counters and multimedia
 
 ```ts
-import { openKernel32, openWinmm } from 'unffi/windows'
+import { lstrlenW, QueryPerformanceFrequency } from 'unffi/system/windows/kernel32'
+import { waveOutGetNumDevs } from 'unffi/system/windows/winmm'
 
-await using kernel = await openKernel32()
-console.log(kernel.symbols.lstrlenW(new Uint16Array([0x03a9, 0]))) // 1
+console.log(lstrlenW(new Uint16Array([0x03a9, 0]))) // 1
 const frequency = new BigInt64Array(1)
-if (kernel.symbols.QueryPerformanceFrequency(frequency)) console.log(frequency[0])
+if (QueryPerformanceFrequency(frequency)) console.log(frequency[0])
 
-await using multimedia = await openWinmm()
-console.log(multimedia.symbols.waveOutGetNumDevs())
+console.log(waveOutGetNumDevs())
 ```

@@ -20,18 +20,15 @@ const examples = {
   'math.c': `import { add } from './math.c' with { type: 'ffi' }
 
 console.log(add(20, 22)) // 42`,
-  Linux: `import { openLibm } from 'unffi/linux/libm'
+  Linux: `import { hypot } from 'unffi/system/linux/libm'
 
-await using lib = await openLibm()
-console.log(lib.symbols.hypot(3, 4)) // 5`,
-  macOS: `import { openLibSystem } from 'unffi/macos/libSystem'
+console.log(hypot(3, 4)) // 5`,
+  macOS: `import { strlen } from 'unffi/system/macos/libSystem'
 
-await using lib = await openLibSystem()
-console.log(lib.symbols.strlen('hello')) // 5n`,
-  Windows: `import { openKernel32 } from 'unffi/windows/kernel32'
+console.log(strlen('hello')) // 5n`,
+  Windows: `import { lstrlenA } from 'unffi/system/windows/kernel32'
 
-await using lib = await openKernel32()
-console.log(lib.symbols.lstrlenA('hello')) // 5`,
+console.log(lstrlenA('hello')) // 5`,
 }
 
 const guides = [
