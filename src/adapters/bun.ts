@@ -23,12 +23,16 @@ export interface BunT extends CoreT {
      * safe integer, `bigint` otherwise. Same as `FFIType.u64_fast`.
      */
     readonly u64_fast:   CType<number | bigint>
-    /** NAPI environment pointer — for interop with Node-API addons. */
+    /** NAPI environment pointer for interop with Node-API addons. */
     readonly napi_env:   CType<unknown>
-    /** NAPI value — for interop with Node-API addons. */
+    /** NAPI value for interop with Node-API addons. */
     readonly napi_value: CType<unknown>
   }
 }
+
+// Bun 1.5 handles UTF-8 input and returns primitive strings directly.
+const [major = 0, minor = 0] = Bun.version.split('.').map(Number)
+const nativeStrings = major > 1 || (major === 1 && minor >= 5)
 
 const coreFFITypes: Record<CTypeKind, FFIType> = {
   void:     FFIType.void,
@@ -93,13 +97,13 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
   for (const [name, def] of Object.entries(schema)) {
     const rawFn = (lib.symbols as Record<string, (...a: unknown[]) => unknown>)[name]!
 
-    const cstringInIdx = def.args
+    const cstringInIdx = nativeStrings ? [] : def.args
       .map((a: CType<unknown>, i: number) => (a.kind === 'cstring'  ? i : -1))
       .filter((i: number) => i !== -1)
     const callbackIdx = def.args
       .map((a: CType<unknown>, i: number) => (a.kind === 'function' ? i : -1))
       .filter((i: number) => i !== -1)
-    const returnsCstring = def.returns.kind === 'cstring'
+    const returnsCstring = !nativeStrings && def.returns.kind === 'cstring'
 
     if (
       cstringInIdx.length === 0 &&
