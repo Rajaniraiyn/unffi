@@ -32,20 +32,24 @@ using zig=fromZig()
 console.log(c.symbols.add(40),cpp.symbols.twice(21),rust.symbols.sub(43),zig.symbols.square(7))`,
   )
   const outfile = resolve(dir, 'app')
-  const result = await Bun.build({
-    entrypoints: [resolve(src, 'main.ts')],
-    target: 'bun',
-    compile: { outfile },
-    plugins: [bun({ compile: true, direct: { defines: { OFFSET: 2 } } })],
-  })
-  assert.equal(result.success, true)
+  const outdir = resolve(dir, 'dist')
+  const build = (output) =>
+    Bun.build({
+      entrypoints: [resolve(src, 'main.ts')],
+      target: 'bun',
+      ...output,
+      plugins: [bun({ compile: true, direct: { defines: { OFFSET: 2 } } })],
+    })
+  assert.equal((await build({ outdir })).success, true)
+  assert.equal((await build({ compile: { outfile } })).success, true)
   renameSync(outfile, resolve(run, 'app'))
   rmSync(src, { recursive: true })
+  // The library URLs must resolve relative to the bundle even from a different cwd.
+  const options = { cwd: run, encoding: 'utf8', env: { PATH: '' } }
+  assert.equal(execFileSync(process.execPath, [resolve(outdir, 'main.js')], options).trim(), '42 42 42 49')
+  rmSync(outdir, { recursive: true })
   assert.deepEqual(readdirSync(run), ['app'])
-  assert.equal(
-    execFileSync('./app', [], { cwd: run, encoding: 'utf8', env: { PATH: '' } }).trim(),
-    '42 42 42 49',
-  )
+  assert.equal(execFileSync('./app', [], options).trim(), '42 42 42 49')
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }

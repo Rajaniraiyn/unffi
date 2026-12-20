@@ -66,7 +66,7 @@ export function compileLibrary(file: string, source: SourceOptions, options: Com
       throw new Error(
         `[unffi] ${command} failed for ${file}\n${result.error?.message ?? result.stderr.trim()}`,
       )
-    return { path, dispose, [Symbol.dispose]: dispose }
+    return { path, [Symbol.dispose]: dispose }
   } catch (error) {
     dispose()
     throw error
