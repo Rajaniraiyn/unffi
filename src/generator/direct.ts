@@ -74,7 +74,7 @@ export function transformSource(
     imports: [
       genImport('unffi', ['dlopen']),
       genImport('unffi/types', ['t', 'defineSchema']),
-      genImport('unffi/binding', ['bindModule']),
+      genImport('unffi/binding', ['openModule', 'moduleSymbols']),
       ...(asset?.embedded ? [genImport(asset.path, 'binary', { attributes: { type: 'file' } })] : []),
     ],
     schemaName: 'schema',
@@ -84,7 +84,7 @@ export function transformSource(
       const path = asset?.embedded
         ? 'binary'
         : genString(asset?.path ?? './' + encodeURIComponent(basename(fileName, extname(fileName))))
-      return `const symbols = await bindModule(schema, dlopen, ${origin}, ${path}, import.meta.url)`
+      return `const symbols = moduleSymbols(await openModule(schema, dlopen, ${origin}, ${path}, import.meta.url))`
     },
   })
   return Object.assign(module, { diagnostics: parsed.diagnostics })

@@ -2,7 +2,7 @@ import { library } from '../library.js'
 import { CallbackRegistry, indicesOf } from './callbacks.js'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
 import type { CCallback, CType, CTypeKind, CoreT } from '../types.js'
-import { libraryExtensions, resolveLibraryPath } from '../paths.js'
+import { libraryExtensions, resolveLibraryPathSync } from '../paths.js'
 import { t as coreT } from '../types.js'
 import { runtimeHint } from './hints.js'
 
@@ -138,7 +138,7 @@ export async function dlopen<const S extends SymbolsSchema>(
   path: string,
   schema: S,
 ): Promise<InferLibrary<S>> {
-  const resolvedPath = await resolveLibraryPath(path, { extensions: [...libraryExtensions(), '.node'] })
+  const resolvedPath = resolveLibraryPathSync(path, { extensions: [...libraryExtensions(), '.node'] })
   if (resolvedPath.endsWith('.node')) {
     const { dlopen: napiDlopen } = await import('./napi.js')
     return napiDlopen(resolvedPath, schema)

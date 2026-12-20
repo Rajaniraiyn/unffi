@@ -1,7 +1,7 @@
 import type { InferLibrary, SymbolsSchema } from '../define.js'
 import { dlopen } from '../runtime.js'
 import { resolveBindingLibraryPathSync } from '../paths.js'
-import { t } from '../types.js'
+import { t, type CType } from '../types.js'
 
 export const libdlLibraryPaths = {
   env: 'UNFFI_LIBDL_PATH',
@@ -9,7 +9,7 @@ export const libdlLibraryPaths = {
 } as const
 
 export const libdlSchema = {
-  dlerror: { args: [], returns: t.cstring },
+  dlerror: { args: [], returns: t.cstring as CType<string | null> },
 } as const satisfies SymbolsSchema
 
 export async function openLibdl(pathOverride?: string): Promise<InferLibrary<typeof libdlSchema>> {

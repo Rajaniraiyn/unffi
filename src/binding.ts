@@ -50,19 +50,24 @@ export function createLibraryOpener<S extends SymbolsSchema, R>(
 
 // A function can outlive its module namespace. Keep its owner reachable
 // without wrapping calls or permanently rooting unloaded module graphs.
-const owners = new WeakMap<object, object>()
+let owners: WeakMap<object, object> | undefined
 export function moduleSymbols<S extends object>(owner: { readonly symbols: S }): S {
-  for (const fn of Object.values(owner.symbols)) owners.set(fn, owner)
+  owners ??= new WeakMap()
+  for (const key in owner.symbols) {
+    if (Object.hasOwn(owner.symbols, key)) owners.set(owner.symbols[key] as object, owner)
+  }
   return owner.symbols
 }
 
-export async function bindModule<S extends SymbolsSchema, T extends object>(
+// Await the handle, never the symbol table. A native function named
+// "then" would otherwise be invoked by Promise resolution.
+export function openModule<S extends SymbolsSchema, R>(
   schema: S,
-  load: (path: string, schema: S) => { symbols: T } | Promise<{ symbols: T }>,
+  load: (path: string, schema: S) => R,
   source: Origin,
   asset: string,
   base: string,
-) {
+): R {
   const path = fileURLToPath(new URL(asset, base))
-  return moduleSymbols(await createOpener(schema, load, source)(path))
+  return createOpener(schema, load, source)(path)
 }

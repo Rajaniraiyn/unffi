@@ -36,9 +36,15 @@ export function libraryExtensions(platform: LibraryPlatform = currentPlatform())
 
 export function libraryCandidates(input: string, options: LibraryPathOptions = {}): string[] {
   const platform = options.platform ?? currentPlatform()
-  const extensions = options.extensions ?? libraryExtensions(platform)
-  const inputCandidates = inputVariants(input, extensions)
-  const candidates: string[] = [...inputCandidates]
+  const inputCandidates = inputVariants(input, options.extensions ?? libraryExtensions(platform))
+  if (
+    inputCandidates.length === 1 &&
+    !options.searchDirs?.length &&
+    !options.env?.length &&
+    !options.systemDirs?.length
+  )
+    return inputCandidates
+  const candidates = [...inputCandidates]
 
   if (isBareName(input)) {
     for (const dir of options.searchDirs ?? []) {
@@ -59,11 +65,10 @@ export function libraryCandidates(input: string, options: LibraryPathOptions = {
 
 export function resolveLibraryPathSync(input: string, options: LibraryPathOptions = {}): string {
   const platform = options.platform ?? currentPlatform()
-  const cwd = options.cwd ?? process.cwd()
   const candidates = libraryCandidates(input, { ...options, platform })
 
   for (const candidate of candidates) {
-    if (isPathCandidate(candidate) && existsSync(pathForExistence(candidate, cwd))) {
+    if (isPathCandidate(candidate) && existsSync(pathForExistence(candidate, options.cwd))) {
       return candidate
     }
     if (isMacOSSharedCacheCandidate(candidate, platform)) {
@@ -82,7 +87,7 @@ export function resolveLibraryPathSync(input: string, options: LibraryPathOption
 }
 
 export async function resolveLibraryPath(input: string, options?: LibraryPathOptions): Promise<string> {
-  return Promise.resolve(resolveLibraryPathSync(input, options))
+  return resolveLibraryPathSync(input, options)
 }
 
 export function resolveBindingLibraryPathSync(
@@ -176,9 +181,9 @@ function isAbsoluteForAnyPlatform(path: string): boolean {
   return isAbsolute(path) || win32.isAbsolute(path) || /^[A-Za-z]:[\\/]/.test(path)
 }
 
-function pathForExistence(path: string, cwd: string): string {
+function pathForExistence(path: string, cwd?: string): string {
   if (isAbsoluteForAnyPlatform(path)) return path
-  return resolve(cwd, path)
+  return resolve(cwd ?? process.cwd(), path)
 }
 
 function joinPath(platform: LibraryPlatform, dir: string, name: string): string {
