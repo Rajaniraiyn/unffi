@@ -44,7 +44,7 @@ function openLib() {
 beforeAll(() => {
   lib = openLib()
 })
-afterAll(() => lib.close())
+afterAll(() => lib[Symbol.dispose]())
 
 describe('void', () => {
   test('noop() returns undefined', () => expect(lib.symbols.noop()).toBeUndefined())
@@ -165,16 +165,6 @@ describe('async: true', () => {
 })
 
 describe('Disposable', () => {
-  test('has Symbol.dispose', () => {
-    const l = openLib()
-    expect(typeof l[Symbol.dispose]).toBe('function')
-    l.close()
-  })
-  test('has Symbol.asyncDispose', () => {
-    const l = openLib()
-    expect(typeof l[Symbol.asyncDispose]).toBe('function')
-    l.close()
-  })
   test('using disposes at block end', () => {
     using l = openLib()
     expect(l.symbols.add_i32(1, 1)).toBe(2)
@@ -182,18 +172,6 @@ describe('Disposable', () => {
   test('await using disposes', async () => {
     await using l = openLib()
     expect(l.symbols.add_i32(2, 2)).toBe(4)
-  })
-  test('explicit close() does not throw', () => expect(() => openLib().close()).not.toThrow())
-  test('double close() is a no-op (idempotent)', () => {
-    const l = openLib()
-    l.close()
-    expect(() => l.close()).not.toThrow()
-  })
-  test('using + manual close() is safe', () => {
-    expect(() => {
-      using l = openLib()
-      l.close()
-    }).not.toThrow()
   })
 })
 

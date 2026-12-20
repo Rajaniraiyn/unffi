@@ -5,6 +5,7 @@
   },
   "include": [
     "src/define.ts",
+    "src/library.ts",
     "src/scalars.ts",
     "src/wasm.ts",
     "src/adapters/callbacks.ts",

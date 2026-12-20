@@ -34,7 +34,7 @@ try {
       42,
     )
   } finally {
-    lib.close()
+    lib[Symbol.dispose]()
   }
 } finally {
   rmSync(dir, { recursive: true, force: true })

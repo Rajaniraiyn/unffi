@@ -21,14 +21,10 @@ Serve the file with the `application/wasm` content type for streaming instantiat
 import { bindWasm, t } from 'unffi/wasm'
 
 const { instance } = await WebAssembly.instantiateStreaming(fetch('/math.wasm'))
-const lib = bindWasm(instance.exports, {
+using lib = bindWasm(instance.exports, {
   add: { args: [t.i32, t.i32], returns: t.i32 },
 })
-try {
-  console.log(lib.symbols.add(40, 2)) // 42
-} finally {
-  lib.close()
-}
+console.log(lib.symbols.add(40, 2)) // 42
 ```
 
 The adapter accepts fixed-width integers, floating-point values, booleans and void results. It checks export names and argument counts. Match the scalar types to your C declarations. Use bigint for 64-bit integers.

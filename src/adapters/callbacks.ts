@@ -22,9 +22,30 @@ export class CallbackRegistry<Handle> {
   close(release: (handle: Handle) => void) {
     this.closed = true
     if (!this.handles) return
+    let errors: unknown[] | undefined
     for (const callbacks of this.handles.values()) {
-      for (const handle of callbacks.values()) release(handle)
+      for (const handle of callbacks.values()) {
+        try {
+          release(handle)
+        } catch (error) {
+          errors ??= []
+          errors.push(error)
+        }
+      }
+      callbacks.clear()
     }
     this.handles.clear()
+    if (errors?.length === 1) throw errors[0]
+    if (errors) throw new AggregateError(errors, 'Failed to release native callbacks')
   }
+}
+
+// Most signatures require no conversions. Only allocate storage for matches.
+export const noArguments: readonly number[] = []
+export function indicesOf(types: readonly CType<unknown>[], kind: 'function' | 'cstring'): readonly number[] {
+  let indices: number[] | undefined
+  for (let i = 0; i < types.length; i++) {
+    if (types[i]!.kind === kind) (indices ??= []).push(i)
+  }
+  return indices ?? noArguments
 }

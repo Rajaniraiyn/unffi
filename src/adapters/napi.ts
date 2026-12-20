@@ -1,3 +1,4 @@
+import { library } from '../library.js'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
 import type { CoreT } from '../types.js'
 import { resolveLibraryPathSync } from '../paths.js'
@@ -63,14 +64,5 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
       : (fn as (...args: unknown[]) => unknown)
   }
 
-  function close() {}
-
-  return {
-    symbols: symbols as InferLibrary<S>['symbols'],
-    close,
-    [Symbol.dispose]: close,
-    [Symbol.asyncDispose]() {
-      return Promise.resolve(close())
-    },
-  }
+  return library<S>(symbols, undefined)
 }

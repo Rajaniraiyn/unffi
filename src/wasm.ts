@@ -1,3 +1,4 @@
+import { library } from './library.js'
 import type { InferLibrary, SymbolDef } from './define.js'
 import type { CType, CTypeKind } from './ctype.js'
 import { scalars as t } from './scalars.js'
@@ -48,7 +49,7 @@ function validate(name: string, type: CType<unknown>, result = false) {
 
 type Call = (...args: (number | bigint)[]) => number | bigint
 
-function wrap(name: string, def: SymbolDef, calls: Map<string, Call>) {
+function wrap(name: string, def: SymbolDef, calls: Call[], slot: number) {
   validate(name, def.returns, true)
   const narrow: [number, CTypeKind][] = []
   def.args.forEach((type, i) => {
@@ -57,7 +58,7 @@ function wrap(name: string, def: SymbolDef, calls: Map<string, Call>) {
   })
   const result = def.returns.kind
   function invoke(...args: (number | bigint)[]) {
-    const call = calls.get(name)
+    const call = calls[slot]
     if (!call) throw new Error('[unffi/wasm] Library is closed')
     for (const [i, kind] of narrow) args[i] = Number(convert(kind, args[i]!))
     return convert(result, call(...args))
@@ -70,7 +71,7 @@ export function bindWasm<const S extends WasmSchema>(
   exports: Readonly<Record<string, unknown>>,
   schema: S,
 ): InferLibrary<S> {
-  const calls = new Map<string, Call>()
+  const calls: Call[] = []
   const symbols = Object.create(null)
   for (const [name, def] of Object.entries(schema)) {
     const fn = exports[name]
@@ -78,18 +79,10 @@ export function bindWasm<const S extends WasmSchema>(
       throw new TypeError(`[unffi/wasm] Missing function export "${name}"`)
     }
     if (fn.length !== def.args.length) throw new TypeError(`[unffi/wasm] Wrong argument count for "${name}"`)
-    calls.set(name, fn as Call)
-    symbols[name] = wrap(name, def, calls)
+    symbols[name] = wrap(name, def, calls, calls.length)
+    calls.push(fn as Call)
   }
-  function close() {
-    calls.clear()
-  }
-  return {
-    symbols,
-    close,
-    [Symbol.dispose]: close,
-    async [Symbol.asyncDispose]() {
-      close()
-    },
-  }
+  return library<S>(symbols, () => {
+    calls.length = 0
+  })
 }

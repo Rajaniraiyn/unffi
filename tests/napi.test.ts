@@ -27,7 +27,7 @@ describe.skipIf(!existsSync(BCRYPT_NODE))('napi adapter loads bcrypt', () => {
   beforeAll(() => {
     lib = openNapi()
   })
-  afterAll(() => lib.close())
+  afterAll(() => lib[Symbol.dispose]())
   test('gen_salt_sync produces a salt string', () => {
     const seed = randomSeed()
     const salt = lib.symbols.gen_salt_sync('b', 10, seed)
