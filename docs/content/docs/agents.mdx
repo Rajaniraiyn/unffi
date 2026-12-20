@@ -3,34 +3,29 @@ title: Agent skill
 description: Install the UnFFI skill and look up signatures from tools or scripts.
 ---
 
-The [UnFFI skill](https://github.com/Rajaniraiyn/unffi/tree/main/skills/unffi)
-helps a coding agent choose a binding, check a C declaration and test a call on the target runtime.
+Use the [UnFFI skill](https://github.com/Rajaniraiyn/unffi/tree/main/skills/unffi) to check a native signature and test it on the target runtime.
 
 ```sh
 bunx skills add Rajaniraiyn/unffi --skill unffi
 ```
 
-Choose the agent and installation scope in the prompt. You can also copy the
-`skills/unffi` directory into your agent's skills directory. The application
-still needs the [UnFFI package](/docs/getting-started).
+Install [UnFFI](/docs/getting-started) separately in your project.
 
-Try this request in a Linux project.
+## Read the docs
 
-> Use $unffi to bind hypot from libm. Load just that symbol, run a 3-4-5 test and close the library.
+- [Guide index](/llms.txt) lists the Markdown URL for each page in reading order.
+- [Full reference](/llms-full.txt) combines the same pages for offline use.
+- [Binding catalog](/bindings.json) lists import paths, arguments and return types.
+
+Use **Copy Markdown** on a guide for that page alone.
 
 ## Look up a signature
 
-The [JSON catalog](/bindings.json) comes from the schemas behind the home page.
-Filter by platform and library because different libraries can export the same name.
+Filter by platform and library. Different libraries can export the same name. Optional libraries use `portable` as their platform.
 
 ```sh
 curl -fsSL https://unffi.rajaniraiyn.dev/bindings.json |
   jq '.[] | select(.platform == "linux" and .library == "libm" and .name == "hypot")'
 ```
 
-The result includes the module's opener, argument types and return type.
-Check your installed version before using a new binding. Consult the native
-header for ownership, error handling and buffer sizes.
-
-Use the [Markdown index](/llms.txt) to fetch one guide at a time, or
-download [all guides](/llms-full.txt) for offline reference.
+Import the function from the catalog's `module` path. Check that the installed version exports it. Consult the native header for ownership, buffer sizes and error handling.

@@ -7,12 +7,28 @@ import {
   MarkdownCopyButton,
   ViewOptionsPopover,
 } from 'fumadocs-ui/layouts/notebook/page'
-import { absoluteUrl } from '@/lib/url'
+import type { ComponentProps } from 'react'
+import Link from 'fumadocs-core/link'
+import { absoluteUrl, withBasePath } from '@/lib/url'
 import { notFound } from 'next/navigation'
 import { getMDXComponents } from '@/components/mdx'
 import type { Metadata } from 'next'
 import { createRelativeLink } from 'fumadocs-ui/mdx'
 import { gitConfig } from '@/lib/shared'
+
+// These files have no Next.js route payload. Client navigation requests
+// a second .txt suffix and can render a 404 even though the file exists.
+function DocsLink({ href, ...props }: ComponentProps<'a'>) {
+  if (href?.startsWith('/') && /\.(txt|json|md)$/.test(href)) {
+    const type = href.endsWith('.json')
+      ? 'application/json'
+      : href.endsWith('.md')
+        ? 'text/markdown'
+        : 'text/plain'
+    return <a {...props} href={withBasePath(href)} type={type} />
+  }
+  return <Link href={href} {...props} />
+}
 
 export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   const params = await props.params
@@ -39,7 +55,7 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
       <DocsBody>
         <MDX
           components={getMDXComponents({
-            a: createRelativeLink(source, page),
+            a: createRelativeLink(source, page, DocsLink),
           })}
         />
       </DocsBody>

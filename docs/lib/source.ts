@@ -1,9 +1,13 @@
+import { flattenTree } from 'fumadocs-core/page-tree'
 import { defineDocs } from 'fumadocs-mdx/macro'
 import { loader } from 'fumadocs-core/source'
 import { docsContentRoute, docsImageRoute, docsRoute } from './shared'
-import { withBasePath } from './url'
+import { absoluteUrl, withBasePath } from './url'
 
-const docs = defineDocs({ dir: 'content/docs', docs: { async: false } })
+const docs = defineDocs({
+  dir: 'content/docs',
+  docs: { async: false, postprocess: { includeProcessedMarkdown: { headingIds: false, output: 'string' } } },
+})
 export const source = loader({
   baseUrl: docsRoute,
   source: docs.toFumadocsSource(),
@@ -28,10 +32,17 @@ export function getPageMarkdownUrl(page: (typeof source)['$inferPage']) {
   }
 }
 
+// Follow the sidebar rather than filesystem order for both text endpoints.
+export function guidePages() {
+  return flattenTree(source.getPageTree().children).flatMap((node) => source.getNodePage(node) ?? [])
+}
+
 export async function getLLMText(page: (typeof source)['$inferPage']) {
   const processed = await page.data.getText('processed')
+  return `# ${page.data.title}
 
-  return `# ${page.data.title} (${page.url})
+<${absoluteUrl(page.url)}>
 
-${processed}`
+${processed.trim()}
+`
 }
