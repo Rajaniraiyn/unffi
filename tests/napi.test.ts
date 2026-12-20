@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
 import { dlopen, t } from '../src/adapters/napi.js'
 import { join } from 'node:path'
@@ -22,10 +23,9 @@ function randomSeed() {
 
 let lib: ReturnType<typeof openNapi>
 
-beforeAll(() => { lib = openNapi() })
-afterAll(()  => lib.close())
-
-describe('napi adapter loads bcrypt', () => {
+describe.skipIf(!existsSync(BCRYPT_NODE))('napi adapter loads bcrypt', () => {
+  beforeAll(() => { lib = openNapi() })
+  afterAll(() => lib.close())
   test('gen_salt_sync produces a salt string', () => {
     const seed = randomSeed()
     const salt = lib.symbols.gen_salt_sync('b', 10, seed)

@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
 import { dlopen, t } from '../src/adapters/bun.js'
 import type { CType } from '../src/types.js'
@@ -6,7 +7,7 @@ const IS_BUN  = 'Bun'  in globalThis
 const IS_DENO = 'Deno' in globalThis
 const IS_NODE = !IS_BUN && !IS_DENO
 
-const LIB = '/tmp/unffi_math'
+const LIB = resolve('.fixtures/math')
 
 let lib: ReturnType<typeof openLib>
 

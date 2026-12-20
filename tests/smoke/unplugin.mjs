@@ -18,7 +18,7 @@ try {
     target: 'bun',
     entrypoints: [entry],
     external: ['unffi', 'unffi/*'],
-    plugins: [bun({ entries: [{ name: 'math', header, libraryNames: ['/tmp/unffi_math'] }] })],
+    plugins: [bun({ entries: [{ name: 'math', header, libraryNames: [resolve('.fixtures/math')] }] })],
   })
   const bundle = resolve(dir, 'bundle.mjs')
   await Bun.write(bundle, outputs[0])

@@ -1,10 +1,9 @@
+import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import process from 'node:process'
 const { dlopen, t } = await import(globalThis.Deno ? '../../dist/adapters/deno.js' : 'unffi')
 
-const ext = process.platform === 'darwin' ? 'dylib' : 'so'
-
-const lib = await dlopen('/tmp/unffi_math.' + ext, {
+const lib = await dlopen(resolve('.fixtures/math'), {
   add_i32: { args: [t.i32,  t.i32  ], returns: t.i32     },
   add_i64: { args: [t.i64,  t.i64  ], returns: t.i64     },
   add_f64: { args: [t.f64,  t.f64  ], returns: t.f64     },
@@ -26,7 +25,7 @@ assert.strictEqual(lib.symbols.noop(), undefined)
 const arr = new Int32Array([99, 1, 2, 3, 4, 5]).subarray(1)
 assert.strictEqual(lib.symbols.sum_i32(arr, arr.length), 15)
 
-const lib2 = await dlopen('/tmp/unffi_math.' + ext, {
+const lib2 = await dlopen(resolve('.fixtures/math'), {
   apply:       { args: [t.fn([t.i32], t.i32), t.i32], returns: t.i32 },
   same_callback: { args: [t.fn([t.i32], t.i32)], returns: t.bool },
   with_message: { args: [t.fn([t.cstring], t.void), t.cstring], returns: t.void },
@@ -47,7 +46,7 @@ lib2.close()
 lib.close()
 
 if (t.koffi) {
-  const wide = dlopen('/tmp/unffi_math', {
+  const wide = dlopen(resolve('.fixtures/math'), {
     first_utf16: { args: [t.koffi.str16], returns: t.u32 },
   })
   try {

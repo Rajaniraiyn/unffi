@@ -14,19 +14,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: oven-sh/setup-bun@v2
-
-      - uses: actions/setup-node@v4
+      - uses: jdx/mise-action@v5
         with:
-          node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
+          install_args: bun node
 
-      # OIDC trusted publishing requires npm >= 11.5.1, but Node 22 ships with 10.x.
-      - run: npm install -g npm@latest
-
-      - run: bun install
-
-      - run: bun run build
+      - run: mise run build
 
       # bun pack resolves workspace deps and peer deps cleanly, producing a .tgz.
       - name: Pack with bun
