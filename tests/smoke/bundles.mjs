@@ -46,14 +46,20 @@ assert.doesNotMatch(shared, /bun:ffi|Deno\.dlopen|sqlite3_open|unplugin/)
 const { exports: paths } = await Bun.file('package.json').json()
 const scan = new Bun.Transpiler({ loader: 'js' })
 for (const key of Object.keys(paths)) {
-  if (!/^\.\/(linux|macos|windows)\//.test(key)) continue
+  const external = key.startsWith('./libs/') && key.endsWith('/binding')
+  if (!external && !/^\.\/(linux|macos|windows)\//.test(key)) continue
   const name = key.slice(2)
   const metadata = await import('unffi/' + name)
   const schema = Object.keys(metadata).find((k) => k.endsWith('Schema'))
-  const entry = import.meta.resolve('unffi/system/' + name)
+  const entry = import.meta.resolve(
+    external ? 'unffi/' + name.slice(0, -'/binding'.length) : 'unffi/system/' + name,
+  )
   assert.deepEqual(
     scan.scan(await Bun.file(new URL(entry)).text()).exports.sort(),
     Object.keys(metadata[schema]).sort(),
     name,
   )
 }
+
+const zstd = await bundle('unffi/libs/zstd', 'ZSTD_compress', 'node')
+assert.doesNotMatch(zstd, /Brotli|LZ4_|uv_hrtime|sqlite3_open|Deno\.dlopen|bun:ffi/)

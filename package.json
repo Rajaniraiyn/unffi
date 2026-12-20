@@ -175,6 +175,46 @@
     "./windows/ws2_32": {
       "types": "./dist/windows/ws2_32.d.ts",
       "default": "./dist/windows/ws2_32.js"
+    },
+    "./libs/zstd": {
+      "types": "./dist/libs/zstd.functions.d.ts",
+      "default": "./dist/libs/zstd.functions.js"
+    },
+    "./libs/zstd/binding": {
+      "types": "./dist/libs/zstd.d.ts",
+      "default": "./dist/libs/zstd.js"
+    },
+    "./libs/lz4": {
+      "types": "./dist/libs/lz4.functions.d.ts",
+      "default": "./dist/libs/lz4.functions.js"
+    },
+    "./libs/lz4/binding": {
+      "types": "./dist/libs/lz4.d.ts",
+      "default": "./dist/libs/lz4.js"
+    },
+    "./libs/brotlienc": {
+      "types": "./dist/libs/brotlienc.functions.d.ts",
+      "default": "./dist/libs/brotlienc.functions.js"
+    },
+    "./libs/brotlienc/binding": {
+      "types": "./dist/libs/brotlienc.d.ts",
+      "default": "./dist/libs/brotlienc.js"
+    },
+    "./libs/brotlidec": {
+      "types": "./dist/libs/brotlidec.functions.d.ts",
+      "default": "./dist/libs/brotlidec.functions.js"
+    },
+    "./libs/brotlidec/binding": {
+      "types": "./dist/libs/brotlidec.d.ts",
+      "default": "./dist/libs/brotlidec.js"
+    },
+    "./libs/libuv": {
+      "types": "./dist/libs/libuv.functions.d.ts",
+      "default": "./dist/libs/libuv.functions.js"
+    },
+    "./libs/libuv/binding": {
+      "types": "./dist/libs/libuv.d.ts",
+      "default": "./dist/libs/libuv.js"
     }
   },
   "files": [

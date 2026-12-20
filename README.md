@@ -44,6 +44,16 @@ console.log(hypot(3, 4)) // 5
 
 The module opens one library on first import. For a custom path or scoped disposal, use `await using lib = await openLibm(path)` from `unffi/linux/libm`.
 
+## Optional libraries
+
+```ts
+import { uv_available_parallelism } from 'unffi/libs/libuv'
+
+console.log(uv_available_parallelism())
+```
+
+Install the matching shared library separately. See [libuv, Zstandard, LZ4 and Brotli](https://unffi.rajaniraiyn.dev/docs/native-libraries) for path overrides and examples.
+
 ## Manual schemas
 
 ```ts
@@ -212,6 +222,7 @@ Mise pins Bun, Node and Deno. Linux uses Zig for compilation and linking, plus l
 - `mise run test` builds the local fixture in `.fixtures/` and runs Bun and bundler checks.
 - `mise run test:os` tests the current platform on all three runtimes.
 - `mise run test:native` builds a Linux standalone executable with C, C++, Rust and Zig. Mise installs the task-specific Rust and Zig compilers.
+- `mise run test:libs` checks the optional libraries on Linux using task-specific mise packages.
 - `mise run test:wasm` compiles and exercises a C module on Linux.
 - `MISE_NODE_VERSION=24 mise run test:node` exercises Koffi on Node 24.
 - `mise run docs` serves the docs. `mise run docs:build` exports the static site.

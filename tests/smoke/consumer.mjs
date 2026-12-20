@@ -12,6 +12,16 @@ try {
   writeFileSync(
     join(cwd, 'index.mts'),
     `import { dlopen, t } from 'unffi'
+import { ZSTD_compressBound } from 'unffi/libs/zstd'
+import { BrotliDecoderDecompress } from 'unffi/libs/brotlidec'
+import { uv_uptime } from 'unffi/libs/libuv'
+const size:bigint=ZSTD_compressBound(1n)
+// @ts-expect-error Requires a 64-bit length.
+ZSTD_compressBound(1)
+// @ts-expect-error The output length is an unsigned size_t pointer.
+BrotliDecoderDecompress(0n,new Uint8Array(),new Uint32Array(1),new Uint8Array())
+// @ts-expect-error The output parameter points to a double.
+uv_uptime(new Float32Array(1))
 const lib = dlopen('math', { square: { args: [t.i32], returns: t.i32 } })
 import { hypot } from "unffi/system/linux/libm"
 const norm: number = hypot(3,4)

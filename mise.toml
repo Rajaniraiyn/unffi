@@ -90,3 +90,15 @@ description = "Compile C, C++, Rust and Zig into a standalone Bun executable on 
 depends = ["build"]
 tools = { rust = "1.100.1" }
 run = "bun tests/smoke/native-build.mjs"
+
+[tasks."test:libs"]
+description = "Check optional native libraries on Linux"
+depends = ["build"]
+run = "bun scripts/test-libs.ts"
+
+[tasks."test:libs".tools]
+"conda:zstd" = "1.6.0"
+"conda:lz4-c" = "1.11.1"
+"conda:libbrotlienc" = "1.2.1"
+"conda:libbrotlidec" = "1.2.1"
+"conda:libuv" = "1.52.1"
