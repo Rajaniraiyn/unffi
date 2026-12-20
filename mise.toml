@@ -24,7 +24,9 @@ run = "bun scripts/fixture.ts"
 description = "Run the Bun tests and exercise a generated binding"
 depends = ["build", "fixture"]
 run = [
-  "bun run typecheck:tests",
+  "bun check",
+  "bun lint --max-warnings=0 src tests scripts",
+  "bun fmt --check src tests scripts",
   "bun test",
   "bun tests/smoke/ffi.mjs",
   "bun tests/smoke/unplugin.mjs",
@@ -57,3 +59,7 @@ run = "bun run --cwd docs dev"
 [tasks."docs:build"]
 depends = ["build"]
 run = ["bun install --frozen-lockfile", "bun run --cwd docs build"]
+
+[tasks.bench]
+depends = ["build", "fixture"]
+run = ["bun scripts/bench.mjs", "node scripts/bench.mjs"]
