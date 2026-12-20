@@ -41,7 +41,7 @@ export function generateLibraryModule(binding: LibraryBinding, options: CodegenO
     js ? '}' : '} as const',
     '',
     `export const ${schemaName} = {`,
-    ...functions.map(schemaProperty),
+    ...functions.map((fn) => schemaProperty(fn)),
     js ? '}' : '} as const satisfies SymbolsSchema',
     '',
     js
@@ -82,7 +82,10 @@ function upperFirst(value: string): string {
   return value.length === 0 ? value : `${value[0]!.toUpperCase()}${value.slice(1)}`
 }
 
-export function schemaProperty(fn: FunctionBinding): string {
+export function schemaProperty(
+  fn: FunctionBinding,
+  args = fn.args.map((arg) => arg.type.tExpression),
+): string {
   const key = fn.name === '__proto__' ? "['__proto__']" : quoteKey(fn.name)
-  return `  ${key}: { args: [${fn.args.map((arg) => arg.type.tExpression).join(', ')}], returns: ${fn.returns.tExpression} },`
+  return `  ${key}: { args: [${args.join(', ')}], returns: ${fn.returns.tExpression} },`
 }

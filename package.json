@@ -6,7 +6,9 @@
     "docs"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/loaders/*.js"
+  ],
   "exports": {
     ".": {
       "bun": {
@@ -131,6 +133,16 @@
     "./generator": {
       "types": "./dist/generator/direct.d.ts",
       "default": "./dist/generator/direct.js"
+    },
+    "./register": {
+      "bun": {
+        "types": "./dist/loaders/bun.d.ts",
+        "default": "./dist/loaders/bun.js"
+      },
+      "node": {
+        "types": "./dist/loaders/node.d.ts",
+        "default": "./dist/loaders/node.js"
+      }
     }
   },
   "files": [

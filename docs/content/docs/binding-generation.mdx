@@ -5,6 +5,58 @@ description: Generate typed modules from C and C++ headers.
 
 UnFFI can generate binding modules from project-local `.h` and `.hpp` files. The same generator core backs shipped OS bindings and the `unffi/unplugin` integration.
 
+## Import a local source
+
+A direct import describes the C ABI. Compile the shared library separately and pass
+its path to `open`. The file can be a header or a source file containing definitions.
+
+```c title="math.c"
+int add(int a, int b) { return a + b; }
+void scale(double *values, int length) {
+  for (int i = 0; i < length; ++i) values[i] *= 2;
+}
+```
+
+```sh
+clang -shared -fPIC math.c -o math.so
+```
+
+```ts title="main.ts"
+import { open } from './math.c' with { type: 'unffi' }
+
+await using math = await open('./math')
+const values = new Float64Array([1, 2, 3])
+math.symbols.scale(values, values.length)
+console.log(values[1], math.symbols.add(20, 22)) // 4 42
+```
+
+Run one of these commands from the directory containing the library. The Node example
+uses [synchronous module hooks](https://nodejs.org/api/module.html#moduleregisterhooksoptions)
+and a version that can run TypeScript and explicit resource management, such as Node 26.
+
+```sh
+bun --preload unffi/register main.ts
+node --import unffi/register main.ts
+```
+
+The loader needs Clang on PATH. For deployment without Clang, bundle the app first.
+The Node loader requires the attribute. Bun runtime plugins and some bundlers only
+expose file paths, so enabling the loader opts local sources with supported extensions
+into binding generation. No loader is installed by importing `unffi` alone.
+
+### Ownership and fast paths
+
+The generated opener returns the active adapter's handle directly. Use `using math = open('./math')`
+with synchronous Bun or Node bindings and matching TypeScript resolution. For a Bun project using
+`module: "preserve"`, add `"customConditions": ["bun"]` to `compilerOptions`. The
+`await using` example also works with asynchronous openers. Finish pending calls before leaving scope.
+
+Direct imports infer typed views for single pointers to known numeric scalars.
+A writable `char *` takes a `Uint8Array` and `const char *` takes a string.
+Pass the correct length and keep the view alive while native code uses it.
+Raw handles and multiple pointer levels need explicit ownership information.
+Import `schema` alongside `open` to select symbols or customize signatures before calling `dlopen`.
+
 ## TypeScript 7.1 and editor support
 
 Install UnFFI and make Node and Clang available on your editor's PATH. Add
@@ -75,6 +127,7 @@ import { vite as unffi } from 'unffi/unplugin'
 export default {
   plugins: [
     unffi({
+      direct: true,
       entries: [
         {
           name: 'math',
@@ -94,6 +147,11 @@ await using math = await openMath()
 ```
 
 The plugin exports adapters for Vite, Rollup, Rolldown, Webpack, Rspack, Rsbuild, esbuild, Bun, Farm and Unloader.
+
+Set `direct: true` for local source imports, or use `direct: { includeDirs: [...], defines: {...} }`
+with the same options as the mapper. Bundler include paths are relative to the build working directory.
+The `entries` list is optional when using only direct imports. Use a virtual entry when the library
+path, environment overrides and fallback names belong in the build configuration.
 
 ## Entry options
 

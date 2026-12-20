@@ -1,4 +1,5 @@
-import { resolve } from 'node:path'
+import { nativeSource, sourceLanguage, loadSource, type SourceOptions } from './generator/direct.js'
+import { dirname, isAbsolute, resolve } from 'node:path'
 import { createUnplugin } from 'unplugin'
 import type { HeaderSource, LibraryBinding } from './generator/ir.js'
 import { generateLibraryModule } from './generator/codegen.js'
@@ -16,7 +17,9 @@ export interface UnffiBindingEntry {
 }
 
 export interface UnffiPluginOptions {
-  readonly entries: readonly UnffiBindingEntry[]
+  readonly entries?: readonly UnffiBindingEntry[]
+  /** Resolve local C/C++ sources as typed bindings, even on hosts that drop import attributes. */
+  readonly direct?: true | SourceOptions
   readonly diagnostics?: 'silent' | 'warn' | 'error'
   readonly clangPath?: string
 }
@@ -39,8 +42,7 @@ export function generateBindingModule(
 ): string {
   const header: HeaderSource = {
     path: entry.header,
-    language:
-      entry.language ?? (entry.header.endsWith('.hpp') || entry.header.endsWith('.hxx') ? 'c++' : 'c'),
+    language: entry.language ?? sourceLanguage(entry.header),
     ...(entry.includeDirs !== undefined && { includeDirs: entry.includeDirs }),
     ...(entry.defines !== undefined && { defines: entry.defines }),
   }
@@ -64,8 +66,25 @@ export function generateBindingModule(
   )
 }
 
+// Rollup 5 encodes import attributes into the ID passed to load.
+function directPath(id: string) {
+  if (!isAbsolute(id)) return
+  const index = id.indexOf('?attributes=')
+  if (index === -1) return nativeSource.test(id) ? id : undefined
+  const path = id.slice(0, index)
+  if (!nativeSource.test(path)) return
+  const attrs = new URLSearchParams(id.slice(index + 1)).get('attributes')
+  if (!attrs) return
+  try {
+    if (JSON.parse(attrs)?.type === 'unffi') return path
+  } catch {
+    // Unknown query parameters belong to the next loader.
+    return
+  }
+}
+
 export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
-  const entries = new Map(options.entries.map((entry) => [entry.name, entry]))
+  const entries = new Map((options.entries ?? []).map((entry) => [entry.name, entry]))
   const generated = new Map<string, string>()
 
   return {
@@ -75,19 +94,41 @@ export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
         if (resolve(entry.header) === resolve(id)) generated.delete(name)
       }
     },
-    resolveId(id) {
+    bun: { loader: 'js' },
+    resolveId(id, importer) {
+      if (
+        options.direct &&
+        importer &&
+        nativeSource.test(id) &&
+        (id.startsWith('./') || id.startsWith('../'))
+      ) {
+        return resolve(dirname(importer), id)
+      }
       return resolveVirtualBindingId(id)
     },
     load(id) {
-      if (!id.startsWith(resolvedPrefix)) return null
-      const name = id.slice(resolvedPrefix.length)
-      const entry = entries.get(name)
-      if (!entry) return null
-      this.addWatchFile(resolve(entry.header))
-      const cached = generated.get(name)
-      if (cached !== undefined) return cached
-
+      const path = options.direct && directPath(id)
       try {
+        if (options.direct && path) {
+          this.addWatchFile(path)
+          const settings = {
+            ...(options.clangPath && { clangPath: options.clangPath }),
+            ...(options.direct === true ? {} : options.direct),
+          }
+          const { text, diagnostics } = loadSource(path, settings)
+          if (options.diagnostics !== 'silent') {
+            for (const diagnostic of diagnostics) this.warn(diagnostic.message)
+          }
+          return text
+        }
+        if (!id.startsWith(resolvedPrefix)) return null
+        const name = id.slice(resolvedPrefix.length)
+        const entry = entries.get(name)
+        if (!entry) return null
+        this.addWatchFile(resolve(entry.header))
+        const cached = generated.get(name)
+        if (cached !== undefined) return cached
+
         const code = generateBindingModule(entry, options)
         generated.set(name, code)
         return code

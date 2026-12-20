@@ -119,6 +119,23 @@ console.log(kernel32.symbols.GetCurrentProcessId())
 
 The generated surface is intentionally conservative: unsupported ABI shapes such as C++ classes, Objective-C messaging, COM vtables, variadic functions, bitfields, and ownership-heavy structs are skipped until `unffi` can model them safely.
 
+## Import C and C++ files
+
+With Clang on PATH, run `bun --preload unffi/register main.ts` or
+`node --import unffi/register main.ts` on Node 26. Compile the library separately.
+
+```ts
+import { open } from './math.h' with { type: 'unffi' }
+
+await using math = await open('./math')
+console.log(math.symbols.add(20, 22))
+```
+
+For TypeScript 7.1 editor support, add `"contentMappers": [{ "package": "unffi" }]`
+at the top level of the consuming project's tsconfig. Run `bun check --runExternalCode`
+in a trusted project. See [binding generation](https://unffi.rajaniraiyn.dev/docs/binding-generation)
+for the complete example and bundler setup.
+
 ## Header generation plugins
 
 Install the optional bundler peer with `bun add -d unplugin@^3.8.0`.

@@ -66,3 +66,18 @@ describe('unffi unplugin integration', () => {
     }
   })
 })
+
+test('direct imports are opt-in and handle Rollup 5 attribute IDs', () => {
+  const header = resolve('tests/fixtures/headers/basic.h')
+  const context = {
+    addWatchFile(file: string) {
+      expect(file).toBe(header)
+    },
+  }
+  const loader = (direct?: true) =>
+    unplugin.raw(direct ? { direct } : {}, { framework: 'rollup' }) as { load(id: string): string | null }
+  const attributed = (type: string) => header + '?attributes=' + encodeURIComponent(JSON.stringify({ type }))
+  expect(loader().load.call(context, header)).toBeNull()
+  expect(loader(true).load.call(context, attributed('text'))).toBeNull()
+  expect(loader(true).load.call(context, attributed('unffi'))).toContain('export const schema')
+})

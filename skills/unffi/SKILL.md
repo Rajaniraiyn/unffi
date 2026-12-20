@@ -11,6 +11,7 @@ Identify the installed version, runtime, OS and architecture. Check the package 
 
 - For a system library, look up the exact function and platform in the [binding catalog](https://unffi.rajaniraiyn.dev/bindings.json). Import the narrow module, for example `unffi/linux/libm`. Its opener binds the whole schema. For a library missing optional exports, use `pickSymbols` with `dlopen`.
 - For a project library, read its public header and build flags. Check the exported C name, calling convention, integer widths, pointer depth and ownership. Request a missing prototype before calling an unknown function. For C++ classes or variadic functions, prefer a fixed-signature C wrapper.
+- For direct imports like `import { open } from './math.h' with { type: 'unffi' }`, check for the TypeScript 7.1 content mapper and a separate loader (`bun --preload unffi/register`, Node 26 with `--import unffi/register`, or a plugin with `direct: true`). Compile the library separately. Use `await using lib = await open(path)` when supported.
 - For many declarations, use [header generation](https://unffi.rajaniraiyn.dev/llms.mdx/docs/binding-generation/content.md) at build time. Review diagnostics and generated types against the target headers. Keep `unffi/unplugin` out of application imports.
 - For WebAssembly, use `bindWasm(instance.exports, schema)` and `t` from `unffi/wasm`. Use fixed-width scalars, booleans and void returns. Define an explicit linear-memory protocol outside this helper for strings or pointers.
 
