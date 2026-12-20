@@ -18,6 +18,7 @@ export function baseOptions(): BaseLayoutProps {
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
     links: [
       { text: 'Docs', url: '/docs' },
+      { text: 'Agent skill', url: '/docs/agents' },
       {
         type: 'icon',
         label: 'npm',
