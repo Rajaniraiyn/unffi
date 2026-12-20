@@ -23,6 +23,16 @@ assert.deepEqual(links.map((link) => link.pathname).sort(), expected.sort())
 assert.equal(links[0].pathname, docsContentRoute + '/content.md')
 assert.match(index, /^# UnFFI\n\n> /)
 assert.match(full, /^# UnFFI\n/)
+// The guides link to static assets with native anchors, outside the Next.js router.
+const agents = read('/docs/agents.html')
+for (const [file, type] of [
+  ['llms.txt', 'text/plain'],
+  ['llms-full.txt', 'text/plain'],
+  ['bindings.json', 'application/json'],
+]) {
+  const anchor = agents.match(/<a [^>]+>/g)?.find((tag) => tag.includes(`href="/${file}"`))
+  assert.ok(anchor?.includes(`type="${type}"`), `Missing direct link to ${file}`)
+}
 let cursor = 0
 for (const link of links) {
   assert.equal(link.origin, siteUrl)
