@@ -172,6 +172,12 @@ mise install
 mise run check
 ```
 
+Run `bun check` to check all projects or `bun check -p tsconfig.deno.json` to focus on one adapter.
+The core project checks scalar types, schemas and Wasm without runtime globals.
+The shared project covers native types, paths, system schemas and Node-API compatibility.
+Bun, Deno and Node each have their own adapter project. Only the test project combines all three sets of globals.
+The files in `checks/` verify that unsupported globals stay unavailable.
+
 Mise pins Bun, Node and Deno. On Linux it also installs Clang, SQLite and zlib through conda-forge. The Linux OS tests use those libraries unless you set `UNFFI_SQLITE3_PATH` or `UNFFI_ZLIB_PATH`. On macOS install the Xcode Command Line Tools. Windows uses system DLLs and needs Clang with the Windows SDK for the C fixture. Set `CC` to override the fixture compiler.
 
 - `mise run test` builds the local fixture in `.fixtures/` and runs Bun and bundler checks.

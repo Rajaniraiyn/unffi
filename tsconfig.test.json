@@ -1,0 +1,28 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "node_modules/.cache/unffi/test",
+    "types": ["bun", "deno", "node"]
+  },
+  "include": ["tests/**/*.ts", "scripts/**/*.ts"],
+  "references": [
+    {
+      "path": "./tsconfig.core.json"
+    },
+    {
+      "path": "./tsconfig.shared.json"
+    },
+    {
+      "path": "./tsconfig.bun.json"
+    },
+    {
+      "path": "./tsconfig.deno.json"
+    },
+    {
+      "path": "./tsconfig.node.json"
+    },
+    {
+      "path": "./tsconfig.index.json"
+    }
+  ]
+}

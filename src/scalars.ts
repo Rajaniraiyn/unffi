@@ -1,4 +1,4 @@
-import type { CType, CTypeKind } from './types.js'
+import type { CType, CTypeKind } from './ctype.js'
 
 export function c<T>(kind: CTypeKind): CType<T> {
   return { kind } as unknown as CType<T>

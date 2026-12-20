@@ -1,4 +1,4 @@
-import type { CType } from '../types.js'
+import type { CType } from '../ctype.js'
 
 type UserCallback = (...args: unknown[]) => unknown
 

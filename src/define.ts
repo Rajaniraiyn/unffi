@@ -1,4 +1,4 @@
-import type { CType, InferCType, InferTuple } from './types.js'
+import type { CType, InferCType, InferTuple } from './ctype.js'
 
 export interface SymbolDef {
   readonly args: readonly CType<unknown>[]

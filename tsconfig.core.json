@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "node_modules/.cache/unffi/core"
+  },
+  "include": [
+    "src/define.ts",
+    "src/scalars.ts",
+    "src/wasm.ts",
+    "src/adapters/callbacks.ts",
+    "src/adapters/hints.ts",
+    "checks/core.ts",
+    "src/ctype.ts"
+  ]
+}
