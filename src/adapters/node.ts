@@ -7,7 +7,7 @@ import { dlopen as napiDlopen } from './napi.js'
 import { runtimeHint } from './hints.js'
 
 export type { CType, CCallback, CTypeKind, Ptr, InferCType, InferTuple, CoreT } from '../types.js'
-export { defineSchema, pickSymbols } from '../types.js'
+export { defineSchema, pickSymbols } from '../define.js'
 export type { InferArgs, InferResult, SymbolDef, SymbolsSchema, InferSymbolFn } from '../define.js'
 export type { InferLibrary, KoffiT }
 

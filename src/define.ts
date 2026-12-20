@@ -21,3 +21,21 @@ export type InferLibrary<S extends SymbolsSchema> = {
   [Symbol.dispose](): void
   [Symbol.asyncDispose](): Promise<void>
 }
+
+/** Preserve tuple and literal inference for schemas defined outside dlopen. */
+export function defineSchema<const S extends SymbolsSchema>(schema: S): S {
+  return schema
+}
+
+/** Bind only the symbols a caller uses, preserving their exact signatures. */
+export function pickSymbols<S extends SymbolsSchema, const K extends keyof S & string>(
+  schema: S,
+  ...names: K[]
+): Pick<S, K> {
+  return Object.fromEntries(
+    names.map((name) => {
+      if (!Object.hasOwn(schema, name)) throw new TypeError(`[unffi] Unknown symbol "${name}"`)
+      return [name, schema[name]]
+    }),
+  ) as Pick<S, K>
+}

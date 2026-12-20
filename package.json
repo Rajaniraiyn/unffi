@@ -6,6 +6,7 @@
     "docs"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "bun": {
@@ -130,7 +131,6 @@
   },
   "files": [
     "dist",
-    "src",
     "LICENSE",
     "README.md"
   ],

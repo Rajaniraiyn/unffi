@@ -2,7 +2,7 @@
 // Bun, Deno, and Node should get their dedicated adapters via package.json exports.
 export { t } from './types.js'
 export type { CType, CCallback, CTypeKind, CoreT, Ptr, InferCType, InferTuple } from './types.js'
-export { defineSchema, pickSymbols } from './types.js'
+export { defineSchema, pickSymbols } from './define.js'
 export type {
   InferArgs,
   InferResult,

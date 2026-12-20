@@ -59,6 +59,15 @@ Reuse the same callback function and `t.fn` token to share a native registration
 
 Symbols marked `async: true` return promises. Bun and native Node calls can still block the calling thread. Deno and Koffi support offloading calls.
 
+## Choosing an entry point
+
+Use `unffi/types` to share schemas without loading a runtime adapter. Import
+`dlopen` from `unffi` in the module that owns the library handle. For system
+libraries, import the specific module you use, such as `unffi/linux/libm`.
+A bundler targeting Node can then discard other runtimes and unrelated libraries.
+
+For browser code use `unffi/wasm`. Keep `unffi/unplugin` in the build configuration.
+
 ## Reusable schemas
 
 Use `defineSchema` to keep argument tuples intact and `pickSymbols` to load a subset. On 64-bit targets, `t.usize` and `t.isize` accept bigints. Use `t.bytes`, `t.utf16` or `t.view<Int32Array>()` to constrain buffer arguments. The caller is responsible for buffer sizes and terminators.

@@ -1,6 +1,6 @@
 import { posixSchema } from '../system/posix.js'
 import type { InferLibrary } from '../define.js'
-import { dlopen } from '../index.js'
+import { dlopen } from '../runtime.js'
 import { resolveBindingLibraryPathSync } from '../paths.js'
 
 export const libcLibraryPaths = {

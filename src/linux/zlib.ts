@@ -1,5 +1,5 @@
 import type { InferLibrary } from '../define.js'
-import { dlopen } from '../index.js'
+import { dlopen } from '../runtime.js'
 import { resolveBindingLibraryPathSync } from '../paths.js'
 import { zlibSchema } from '../system/zlib.js'
 
