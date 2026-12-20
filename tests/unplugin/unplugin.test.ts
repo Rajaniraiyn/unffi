@@ -47,7 +47,7 @@ describe('unffi unplugin integration', () => {
         },
         { framework: 'vite' },
       ) as {
-        load(id: string): { code: string; map: string }
+        load(id: string): { code: string; map: { sources: string[] } }
         watchChange(id: string, change: { event: 'update' }): void
       }
       const id = '\0unffi:bindings:fixture'
@@ -79,12 +79,12 @@ test('direct imports are opt-in and handle Rollup 5 attribute IDs', () => {
   }
   const loader = (direct?: true) =>
     unplugin.raw(direct ? { direct } : {}, { framework: 'rollup' }) as {
-      load(id: string): { code: string; map: string } | null
+      load(id: string): { code: string; map: { sources: string[] } } | null
     }
   const attributed = (type: string) => header + '?attributes=' + encodeURIComponent(JSON.stringify({ type }))
   expect(loader().load.call(context, header)).toBeNull()
   expect(loader(true).load.call(context, attributed('text'))).toBeNull()
   const result = loader(true).load.call(context, attributed('unffi'))!
   expect(result.code).toContain('export const schema')
-  expect(JSON.parse(result.map).sources).toEqual([header])
+  expect(result.map.sources).toEqual([header])
 })

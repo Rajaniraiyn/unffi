@@ -79,7 +79,14 @@ function bundleResult(output: ReturnType<typeof virtualModule>) {
   return {
     code: output.text,
     get map() {
-      return JSON.stringify(output.map)
+      const map = output.map
+      return {
+        version: map.version,
+        mappings: map.mappings,
+        names: [...map.names],
+        sources: map.sources.map((name) => name ?? ''),
+        sourcesContent: [...(map.sourcesContent ?? [])],
+      }
     },
   }
 }
