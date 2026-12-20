@@ -15,12 +15,11 @@ export type InferResult<S extends SymbolDef> = MaybeAsync<S['async'], InferCType
 
 export type InferSymbolFn<S extends SymbolDef> = (...args: InferArgs<S>) => InferResult<S>
 
-export type InferLibrary<S extends SymbolsSchema> = {
-  readonly symbols: { readonly [K in keyof S]: InferSymbolFn<S[K]> }
-  close(): void
-  [Symbol.dispose](): void
-  [Symbol.asyncDispose](): Promise<void>
-}
+export type InferLibrary<S extends SymbolsSchema> = Disposable &
+  AsyncDisposable & {
+    readonly symbols: { readonly [K in keyof S]: InferSymbolFn<S[K]> }
+    close(): void
+  }
 
 /** Preserve tuple and literal inference for schemas defined outside dlopen. */
 export function defineSchema<const S extends SymbolsSchema>(schema: S): S {

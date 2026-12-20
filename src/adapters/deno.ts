@@ -1,4 +1,5 @@
-import { CallbackRegistry } from './callbacks.js'
+import { library } from '../library.js'
+import { CallbackRegistry, indicesOf } from './callbacks.js'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
 import type { CCallback, CType, CTypeKind, CoreT } from '../types.js'
 import { libraryExtensions, resolveLibraryPath } from '../paths.js'
@@ -145,7 +146,8 @@ export async function dlopen<const S extends SymbolsSchema>(
 
   const denoSymbols: Record<string, Deno.ForeignFunction> = {}
 
-  for (const [name, def] of Object.entries(schema)) {
+  const entries = Object.entries(schema)
+  for (const [name, def] of entries) {
     denoSymbols[name] = {
       parameters: def.args.map((a) => getDenoType(a)),
       result: getDenoResultType(def.returns),
@@ -171,13 +173,13 @@ export async function dlopen<const S extends SymbolsSchema>(
   const callbacks = new CallbackRegistry<Deno.UnsafeCallback>()
   const wrappedSymbols: Record<string, (...args: unknown[]) => unknown> = {}
 
-  for (const [name, def] of Object.entries(schema)) {
+  for (const [name, def] of entries) {
     const rawFn = (lib.symbols as Record<string, (...a: unknown[]) => unknown>)[name]
 
     if (!rawFn) throw new Error(`[unffi/deno] Symbol "${name}" not found in ${resolvedPath}`)
 
-    const cstringInIdx = def.args.map((a, i) => (a.kind === 'cstring' ? i : -1)).filter((i) => i !== -1)
-    const callbackIdx = def.args.map((a, i) => (a.kind === 'function' ? i : -1)).filter((i) => i !== -1)
+    const cstringInIdx = indicesOf(def.args, 'cstring')
+    const callbackIdx = indicesOf(def.args, 'function')
     const returnsCstring = def.returns.kind === 'cstring'
 
     if (cstringInIdx.length === 0 && callbackIdx.length === 0 && !returnsCstring) {
@@ -210,10 +212,10 @@ export async function dlopen<const S extends SymbolsSchema>(
           continue
         }
 
-        const cbCstrIdx = cb.argTypes.map((a, j) => (a.kind === 'cstring' ? j : -1)).filter((j) => j !== -1)
+        const cbCstrIdx = indicesOf(cb.argTypes, 'cstring')
         const cbReturnsCstring = cb.returnType.kind === 'cstring'
 
-        const cbKeepAlive: Uint8Array[] = []
+        let cbKeepAlive: Uint8Array[] | undefined
 
         const inner =
           cbCstrIdx.length === 0 && !cbReturnsCstring
@@ -226,6 +228,7 @@ export async function dlopen<const S extends SymbolsSchema>(
                 const r = userFn(...cbArgs)
                 if (cbReturnsCstring && typeof r === 'string') {
                   const bytes = enc.encode(r + '\0')
+                  cbKeepAlive ??= []
                   cbKeepAlive.push(bytes)
                   return Deno.UnsafePointer.of(bytes)
                 }
@@ -258,20 +261,11 @@ export async function dlopen<const S extends SymbolsSchema>(
     }
   }
 
-  let closed = false
-  function close() {
-    if (closed) return // idempotent: safe to call after `using` already disposed
-    closed = true
-    callbacks.close((cb) => cb.close())
-    lib.close()
-  }
-
-  return {
-    symbols: wrappedSymbols as InferLibrary<S>['symbols'],
-    close,
-    [Symbol.dispose]: close,
-    [Symbol.asyncDispose]() {
-      return Promise.resolve(close())
-    },
-  }
+  return library<S>(wrappedSymbols, () => {
+    try {
+      callbacks.close((cb) => cb.close())
+    } finally {
+      lib.close()
+    }
+  })
 }

@@ -1,4 +1,5 @@
-import { CallbackRegistry } from './callbacks.js'
+import { library } from '../library.js'
+import { CallbackRegistry, indicesOf, noArguments } from './callbacks.js'
 import { dlopen as bunDlopen, FFIType, JSCallback, CString, type Pointer } from 'bun:ffi'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
 import type { CCallback, CType, CTypeKind, CoreT } from '../types.js'
@@ -81,7 +82,8 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
   const resolvedPath = resolveLibraryPathSync(path)
   const bunSymbols: Record<string, { args: FFIType[]; returns: FFIType; nonblocking?: boolean }> = {}
 
-  for (const [name, def] of Object.entries(schema)) {
+  const entries = Object.entries(schema)
+  for (const [name, def] of entries) {
     bunSymbols[name] = {
       args: def.args.map((a: CType<unknown>) => getFFIType(a.kind)),
       returns: getFFIType(def.returns.kind),
@@ -94,17 +96,11 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
 
   const symbols: Record<string, (...args: unknown[]) => unknown> = {}
 
-  for (const [name, def] of Object.entries(schema)) {
+  for (const [name, def] of entries) {
     const rawFn = (lib.symbols as Record<string, (...a: unknown[]) => unknown>)[name]!
 
-    const cstringInIdx = nativeStrings
-      ? []
-      : def.args
-          .map((a: CType<unknown>, i: number) => (a.kind === 'cstring' ? i : -1))
-          .filter((i: number) => i !== -1)
-    const callbackIdx = def.args
-      .map((a: CType<unknown>, i: number) => (a.kind === 'function' ? i : -1))
-      .filter((i: number) => i !== -1)
+    const cstringInIdx = nativeStrings ? noArguments : indicesOf(def.args, 'cstring')
+    const callbackIdx = indicesOf(def.args, 'function')
     const returnsCstring = !nativeStrings && def.returns.kind === 'cstring'
 
     if (cstringInIdx.length === 0 && callbackIdx.length === 0 && !returnsCstring) {
@@ -129,9 +125,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
           wrapped[i] = existing.ptr
           continue
         }
-        const cbCstrIdx = cb.argTypes
-          .map((a: CType<unknown>, j: number) => (a.kind === 'cstring' ? j : -1))
-          .filter((j: number) => j !== -1)
+        const cbCstrIdx = indicesOf(cb.argTypes, 'cstring')
 
         const wrappedFn =
           cbCstrIdx.length === 0
@@ -170,20 +164,11 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
     symbols[name] = def.async ? async (...args: unknown[]) => invoke(...args) : invoke
   }
 
-  let closed = false
-  function close() {
-    if (closed) return // idempotent: safe to call after `using` already disposed
-    closed = true
-    callbacks.close((cb) => cb.close())
-    lib.close()
-  }
-
-  return {
-    symbols: symbols as InferLibrary<S>['symbols'],
-    close,
-    [Symbol.dispose]: close,
-    [Symbol.asyncDispose]() {
-      return Promise.resolve(close())
-    },
-  }
+  return library<S>(symbols, () => {
+    try {
+      callbacks.close((cb) => cb.close())
+    } finally {
+      lib.close()
+    }
+  })
 }

@@ -1,4 +1,5 @@
-import { CallbackRegistry } from './callbacks.js'
+import { library } from '../library.js'
+import { CallbackRegistry, indicesOf } from './callbacks.js'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
 import type { CCallback, CType, CTypeKind } from '../types.js'
 import { libraryExtensions, resolveLibraryPathSync } from '../paths.js'
@@ -77,7 +78,8 @@ function nativeDlopen<const S extends SymbolsSchema>(
       arguments: def.args.map(argumentType),
       return: nodeFfiTypeFor(def.returns.kind),
     }
-    for (const [i, type] of def.args.entries()) {
+    for (let i = 0; i < def.args.length; i++) {
+      const type = def.args[i]!
       if (type.kind === 'function') {
         const defs = (callbackDefs[name] ??= [])
         defs.push({ i, cb: type as CallbackDef['cb'] })
@@ -111,22 +113,13 @@ function nativeDlopen<const S extends SymbolsSchema>(
     symbols[name] = def.async ? (...args: unknown[]) => Promise.resolve().then(() => invoke(...args)) : invoke
   }
 
-  let closed = false
-  function close() {
-    if (closed) return // idempotent: safe to call after `using` already disposed
-    closed = true
-    callbacks.close((handle) => lib.unregisterCallback(handle))
-    lib.close()
-  }
-
-  return {
-    symbols: symbols as InferLibrary<S>['symbols'],
-    close,
-    [Symbol.dispose]: close,
-    [Symbol.asyncDispose]() {
-      return Promise.resolve(close())
-    },
-  }
+  return library<S>(symbols, () => {
+    try {
+      callbacks.close((handle) => lib.unregisterCallback(handle))
+    } finally {
+      lib.close()
+    }
+  })
 }
 
 function decodeCString(ffi: NodeFFIModule, ptr: bigint): string | null {
@@ -150,9 +143,7 @@ function wrapCallbacks(
       wrapped[i] = existing
       continue
     }
-    const cbCstrIdx = cb.argTypes
-      .map((a: CType<unknown>, j: number) => (a.kind === 'cstring' ? j : -1))
-      .filter((j: number) => j !== -1)
+    const cbCstrIdx = indicesOf(cb.argTypes, 'cstring')
 
     const wrappedFn =
       cbCstrIdx.length === 0
