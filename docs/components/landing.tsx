@@ -1,5 +1,6 @@
 'use client'
-import { useState } from 'react'
+import { bindWasm, t } from 'unffi/wasm'
+import { useState, useEffect } from 'react'
 import { Check, Copy, Search } from 'lucide-react'
 import Link from 'next/link'
 import bindings from '@/lib/bindings.generated.json'
@@ -46,6 +47,52 @@ export function Install() {
       </select>
       <code>{installs[manager]}</code>
       <CopyButton label="Copy install command" text={installs[manager]} />
+    </div>
+  )
+}
+
+function bind(exports: WebAssembly.Exports) {
+  return bindWasm(exports, { add: { args: [t.i32, t.i32], returns: t.i32 } })
+}
+
+export function Preview({ bytes }: { bytes: number[] }) {
+  const [lib, setLib] = useState<ReturnType<typeof bind>>()
+  const [failed, setFailed] = useState(false)
+  const [args, setArgs] = useState(['20', '22'])
+  useEffect(() => {
+    try {
+      const module = new WebAssembly.Module(Uint8Array.from(bytes))
+      const handle = bind(new WebAssembly.Instance(module).exports)
+      setLib(handle)
+      return () => handle[Symbol.dispose]()
+    } catch {
+      setFailed(true)
+    }
+  }, [bytes])
+  if (failed) return <p className="preview">WebAssembly preview unavailable</p>
+  function input(index: number) {
+    return (
+      <input
+        aria-label={index === 0 ? 'First argument' : 'Second argument'}
+        type="number"
+        min={-999}
+        max={999}
+        value={args[index]}
+        onChange={(e) => setArgs(args.map((v, i) => (index === i ? e.target.value : v)))}
+      />
+    )
+  }
+  const valid = args.every((v) => v !== '' && Number.isInteger(+v) && Math.abs(+v) <= 999)
+  return (
+    <div className="preview">
+      <div className="expression">
+        <code>
+          add({input(0)}, {input(1)})
+        </code>
+        <span aria-hidden="true">→</span>
+        <output aria-label="Result">{valid && lib ? lib.symbols.add(+args[0], +args[1]) : '…'}</output>
+      </div>
+      <span>{valid ? 'Edit the inputs · WebAssembly preview' : 'Use integers from −999 to 999'}</span>
     </div>
   )
 }

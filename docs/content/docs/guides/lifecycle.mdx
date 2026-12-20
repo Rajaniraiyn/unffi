@@ -3,7 +3,9 @@ title: Library lifetime
 description: Release handles when calls and callbacks have finished.
 ---
 
-Use `using` for synchronous handles. `await using` works across adapters and also runs cleanup if the block throws.
+Named [source imports](/docs/binding-generation) and [system functions](/docs/system-libraries) share a library for the lifetime of the module. Call them directly. Disposing the shared library in one caller would invalidate functions used elsewhere.
+
+For a shorter lifetime, open a handle with `dlopen` or a library opener. Use `using` for synchronous handles. `await using` works across adapters and also runs cleanup if the block throws.
 
 ```ts
 import { dlopen, t } from 'unffi'

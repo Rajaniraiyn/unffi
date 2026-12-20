@@ -19,7 +19,7 @@ console.log(getpid())
 
 ## Override a library path
 
-Direct imports open the full library once. In a cross-platform app, use a dynamic import inside a platform check. For deterministic cleanup, import the opener without the `system/` prefix.
+Direct imports open the full library once. In a cross-platform app, [guard the import by platform](/docs/system-libraries/platform-guards). For deterministic cleanup, import the opener without the `system/` prefix.
 
 ```ts
 import { openLibc } from 'unffi/linux/libc'
@@ -57,22 +57,21 @@ An explicit path takes precedence. See [path resolution](/docs/system-libraries/
 
 ## Compression and SQL checks
 
-On 64-bit Linux and macOS, `openZlib` and `openSQLite3` use installed shared libraries. On macOS change the import below to `unffi/macos`.
+This example uses the installed libraries on 64-bit Linux. On macOS replace `linux` with `macos` in both imports.
 
 ```ts
-import { openZlib, openSQLite3 } from 'unffi/linux'
+import { compressBound, compress2 } from 'unffi/system/linux/zlib'
+import { sqlite3_complete } from 'unffi/system/linux/sqlite3'
 
-await using z = await openZlib()
 const input = new TextEncoder().encode('hello')
 const length = BigInt(input.byteLength)
-const size = new BigUint64Array([z.symbols.compressBound(length)])
+const size = new BigUint64Array([compressBound(length)])
 const output = new Uint8Array(Number(size[0]))
-const status = z.symbols.compress2(output, size, input, length, 6)
+const status = compress2(output, size, input, length, 6)
 if (status !== 0) throw new Error(`zlib returned ${status}`)
 const compressed = output.subarray(0, Number(size[0]))
 
-await using sqlite = await openSQLite3()
-console.log(sqlite.symbols.sqlite3_complete('SELECT 1;')) // 1
+console.log(sqlite3_complete('SELECT 1;')) // 1
 ```
 
 The first element of `size` holds the output capacity before the call and the bytes written afterward. Never pass a capacity larger than the destination. SQLite's completeness check does not execute or validate the SQL.

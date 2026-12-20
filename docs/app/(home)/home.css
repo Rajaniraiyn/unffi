@@ -13,21 +13,11 @@
 }
 .hero {
   text-align: center;
-  padding: clamp(62px, 8vw, 108px) 0 72px;
-}
-.platforms {
-  text-transform: uppercase;
-  font: 500 11px var(--font-mono);
-  letter-spacing: 0.14em;
-  color: var(--quiet);
-}
-.platforms span {
-  opacity: 0.45;
-  margin-inline: 7px;
+  padding: clamp(64px, 8vw, 108px) 0 92px;
 }
 .hero h1 {
-  margin-block: 20px;
-  font-size: clamp(40px, 7.5vw, 80px);
+  margin-bottom: 22px;
+  font-size: clamp(42px, 6.5vw, 80px);
   font-weight: 520;
   letter-spacing: -0.072em;
   line-height: 0.99;
@@ -54,7 +44,7 @@
 }
 .hero-links {
   justify-content: center;
-  margin: 30px auto 44px;
+  margin: 30px auto 64px;
   flex-wrap: wrap;
 }
 .primary,
@@ -104,12 +94,135 @@
   border-radius: 5px;
   padding: 4px 8px;
 }
+.workspace {
+  position: relative;
+  isolation: isolate;
+  text-align: left;
+  max-width: 928px;
+  margin: auto;
+  border: 1px solid var(--rule);
+  background: var(--color-fd-background);
+  border-radius: 14px;
+  box-shadow:
+    0 3px 5px #00000004,
+    0 12px 32px #00000009,
+    0 0 0 6px color-mix(in srgb, var(--rule) 35%, transparent);
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 36% -18px 0;
+  z-index: -1;
+  background: radial-gradient(circle, var(--quiet) 0.7px, transparent 1px) center/16px 16px;
+  mask-image: radial-gradient(ellipse, black 20%, transparent 74%);
+  opacity: 0.32;
+}
+.editor {
+  display: grid;
+  grid-template-columns: 39% 61%;
+}
+.editor figure {
+  margin: 0;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  min-width: 0;
+}
+.editor figure + figure {
+  border-left: 1px solid var(--rule);
+}
+.editor figure > div:first-child {
+  background: transparent;
+  padding-inline: 20px;
+  font: 500 13px var(--font-mono);
+}
+.editor figure > div:first-child:before {
+  content: 'C';
+  color: #7061d5;
+  font: 700 14px var(--font-mono);
+}
+.editor figure + figure > div:first-child:before {
+  content: 'TS';
+  color: #2481dd;
+  font-size: 12px;
+}
+.workspace pre {
+  width: 100%;
+  font: 14px/1.85 var(--font-mono);
+  padding: 16px 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.preview,
+.expression {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.preview {
+  border-top: 1px solid var(--rule);
+  background: var(--color-fd-card);
+  border-radius: 0 0 14px 14px;
+  justify-content: space-between;
+  padding: 14px 20px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.expression {
+  font: 14px var(--font-mono);
+  color: var(--color-fd-foreground);
+}
+.expression input {
+  background: var(--color-fd-background);
+  width: 68px;
+  padding: 5px 2px 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--quiet) 36%, transparent);
+  border-radius: 6px;
+  font: inherit;
+  color: #0059b9;
+}
+.dark .expression input {
+  color: #83bfff;
+}
+.expression output {
+  font-weight: 600;
+}
+.catalog-intro {
+  display: grid;
+  grid-template-columns: 40% minmax(0, 1fr);
+  gap: 7%;
+  align-items: center;
+  margin-block: 16px 82px;
+}
+.catalog-intro p {
+  max-width: 330px;
+  margin: 10px 0 20px;
+}
+.catalog-intro .example-link {
+  color: inherit;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
 .landing .sample {
+  width: 100%;
   max-width: 620px;
   margin: 0 auto;
   text-align: left;
 }
+.sample figure {
+  background: var(--color-fd-card);
+}
 .sample pre {
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   line-height: 1.8;
   font-size: 14px;
 }
@@ -220,6 +333,32 @@
   text-decoration: underline;
 }
 @media (max-width: 740px) {
+  .editor,
+  .catalog-intro {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .catalog-intro {
+    row-gap: 24px;
+    margin: 0 0 54px;
+  }
+  .editor figure + figure {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .workspace pre {
+    font-size: 12px;
+    padding: 4px 0;
+  }
+  .preview {
+    flex-direction: column;
+    gap: 10px;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .hero-links {
+    margin-bottom: 40px;
+  }
   .guide-links {
     grid-template-columns: 1fr;
   }
