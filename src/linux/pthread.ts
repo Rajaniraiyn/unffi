@@ -9,8 +9,8 @@ export const pthreadLibraryPaths = {
 } as const
 
 export const pthreadSchema = {
-  pthread_self: { args: [], returns: t.u64 },
-  pthread_equal: { args: [t.u64, t.u64], returns: t.i32 },
+  pthread_self: { args: [], returns: t.usize },
+  pthread_equal: { args: [t.usize, t.usize], returns: t.i32 },
 } as const satisfies SymbolsSchema
 
 export async function openPthread(pathOverride?: string): Promise<InferLibrary<typeof pthreadSchema>> {

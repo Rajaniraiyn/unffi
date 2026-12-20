@@ -5,7 +5,7 @@ import type { AbiType, BindingDeclaration } from './ir.js'
 
 // Strict module bindings and names used by the generated imports.
 const reserved = new Set(
-  'arguments eval await break case catch class const continue debugger default delete do else enum export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield binary bindModule defineSchema dlopen schema symbols t'.split(
+  'arguments eval await break case catch class const continue debugger default delete do else enum export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield binary moduleSymbols openModule defineSchema dlopen schema symbols t'.split(
     ' ',
   ),
 )

@@ -1,3 +1,4 @@
+import { moduleSymbols, openModule } from '../src/binding.js'
 import { createLibraryTracker } from '../src/diagnostics.js'
 import { expect, test } from 'bun:test'
 import { library } from '../src/library.js'
@@ -83,4 +84,21 @@ test('tracking ends even when native cleanup throws', () => {
   )
   expect(() => handle[Symbol.dispose]()).toThrow('release')
   expect(tracker.pending()).toEqual([])
+})
+
+test('module initialization never awaits the native symbol table', async () => {
+  let calls = 0
+  const then = () => {
+    calls++
+    return 42
+  }
+  const owner = { symbols: { then } }
+  const source = { file: 'test.h', positions: '1:5' }
+  const schema = { then: { args: [], returns: t.i32 } }
+  const handle = openModule(schema, () => owner, source, './example', import.meta.url)
+  expect(handle).toBe(owner)
+  const { then: fn } = moduleSymbols(await handle)
+  expect(calls).toBe(0)
+  expect(fn).toBe(then)
+  expect(fn()).toBe(42)
 })

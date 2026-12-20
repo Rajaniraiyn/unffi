@@ -1,7 +1,7 @@
 import type { InferLibrary, SymbolsSchema } from '../define.js'
 import { dlopen } from '../runtime.js'
 import { resolveBindingLibraryPathSync } from '../paths.js'
-import { t } from '../types.js'
+import { t, type CType, type Ptr } from '../types.js'
 
 export const coreFoundationLibraryPaths = {
   env: 'UNFFI_COREFOUNDATION_PATH',
@@ -10,8 +10,8 @@ export const coreFoundationLibraryPaths = {
 
 export const coreFoundationSchema = {
   CFAbsoluteTimeGetCurrent: { args: [], returns: t.f64 },
-  CFStringGetTypeID: { args: [], returns: t.u64 },
-  CFRelease: { args: [t.pointer], returns: t.void },
+  CFStringGetTypeID: { args: [], returns: t.usize },
+  CFRelease: { args: [t.pointer as CType<Ptr>], returns: t.void },
   CFArrayGetTypeID: { args: [], returns: t.usize },
   CFBooleanGetTypeID: { args: [], returns: t.usize },
   CFDataGetTypeID: { args: [], returns: t.usize },

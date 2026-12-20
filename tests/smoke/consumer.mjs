@@ -17,6 +17,21 @@ import { hypot } from "unffi/system/linux/libm"
 const norm: number = hypot(3,4)
 // @ts-expect-error The shared binding retains its numeric arguments.
 hypot("3",4)
+import { GetUserNameA } from 'unffi/system/windows/advapi32'
+GetUserNameA(new Uint8Array(257), new Uint32Array([257]))
+// @ts-expect-error The output length is a DWORD pointer.
+GetUserNameA(new Uint8Array(257), new Uint8Array(1))
+// @ts-expect-error The ANSI output uses byte elements.
+GetUserNameA(new Uint16Array(257), new Uint32Array([257]))
+import { CFRelease } from 'unffi/system/macos/CoreFoundation'
+import { SCDynamicStoreCopyProxies } from 'unffi/system/macos/SystemConfiguration'
+const owned = SCDynamicStoreCopyProxies()
+// @ts-expect-error CFRelease requires a non-null object.
+CFRelease(owned)
+if (owned !== null) CFRelease(owned)
+import { dlerror } from 'unffi/system/linux/libdl'
+// @ts-expect-error The loader may have no pending error.
+const message: string = dlerror()
 const result: number = lib.symbols.square(4)
 // @ts-expect-error Argument types must survive an omitted optional dependency.
 lib.symbols.square('4')

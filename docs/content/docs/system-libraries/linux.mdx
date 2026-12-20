@@ -64,7 +64,7 @@ console.log({
 
 ## libdl
 
-`dlerror()` is thread-local loader state. It is useful after a failing manual loader call, but the safe shipped example documents the binding metadata instead of forcing a failure.
+`dlerror()` reads and clears the most recent loader error on this thread. It returns `null` when there is no pending message.
 
 ```ts
 import { libdlLibraryPaths, libdlSchema } from 'unffi/linux/libdl'

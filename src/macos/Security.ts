@@ -9,7 +9,7 @@ export const securityLibraryPaths = {
 } as const
 
 export const securitySchema = {
-  SecRandomCopyBytes: { args: [t.pointer, t.u64, t.buffer], returns: t.i32 },
+  SecRandomCopyBytes: { args: [t.pointer, t.usize, t.buffer], returns: t.i32 },
 } as const satisfies SymbolsSchema
 
 export async function openSecurity(pathOverride?: string): Promise<InferLibrary<typeof securitySchema>> {
