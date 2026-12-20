@@ -1,3 +1,4 @@
+import { runCompiler } from './toolchain.js'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
@@ -35,7 +36,8 @@ export function compileLibrary(file: string, source: SourceOptions, options: Com
   const suffix = process.platform === 'win32' ? '.dll' : process.platform === 'darwin' ? '.dylib' : '.so'
   const path = join(dir, basename(file, ext) + suffix)
   const env = { ...process.env, ...options.env }
-  let command: string, args: string[]
+  let command: string | undefined, args: string[]
+  let cpp = false
   if (ext === '.rs') {
     command = options.rustc ?? env.RUSTC ?? 'rustc'
     args = ['--crate-type=cdylib', '--edition=2021', '--crate-name', 'unffi_native', '-O', file, '-o', path]
@@ -43,11 +45,9 @@ export function compileLibrary(file: string, source: SourceOptions, options: Com
     command = options.zig ?? env.ZIG ?? 'zig'
     args = ['build-lib', file, '-dynamic', '-OReleaseFast', '-femit-bin=' + path]
   } else {
-    const cpp = (source.language ?? sourceLanguage(file)) === 'c++'
-    const compiler = cpp ? (options.cxx ?? env.CXX) : env.CC
-    command = compiler ?? source.clangPath ?? 'clang'
+    cpp = (source.language ?? sourceLanguage(file)) === 'c++'
+    command = cpp ? (options.cxx ?? env.CXX) : env.CC
     args = [
-      ...(cpp && !compiler ? ['--driver-mode=g++'] : []),
       '-x',
       cpp ? 'c++' : 'c',
       process.platform === 'darwin' ? '-dynamiclib' : '-shared',
@@ -61,11 +61,12 @@ export function compileLibrary(file: string, source: SourceOptions, options: Com
     ]
   }
   try {
-    const result = spawnSync(command, args, { env, encoding: 'utf8' })
+    const spawnOptions = { env, encoding: 'utf8' } as const
+    const { command: tool, result } = command
+      ? { command, result: spawnSync(command, args, spawnOptions) }
+      : runCompiler({ clangPath: source.clangPath, cpp }, args, spawnOptions)
     if (result.status !== 0 || !existsSync(path))
-      throw new Error(
-        `[unffi] ${command} failed for ${file}\n${result.error?.message ?? result.stderr.trim()}`,
-      )
+      throw new Error(`[unffi] ${tool} failed for ${file}\n${result.error?.message ?? result.stderr.trim()}`)
     return { path, [Symbol.dispose]: dispose }
   } catch (error) {
     dispose()

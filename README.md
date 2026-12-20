@@ -31,7 +31,9 @@ Zig, import a matching C header beside the implementation. See the
 for TypeScript 7.1 content mappers and Bun, esbuild and Rollup examples.
 
 To load a prebuilt library, use `open('./math')` with `bun --preload unffi/register main.ts`
-or `node --import unffi/register main.ts` on Node 26. Both loaders need Clang on PATH.
+or `node --import unffi/register main.ts` on Node 26. Both loaders need Zig or Clang on PATH.
+Set `ZIG` to use Zig explicitly. Its bundled Clang frontend also handles editor snapshots.
+Manual schemas, system bindings and prebuilt bundles need neither compiler.
 
 ## Manual schemas
 
@@ -141,7 +143,7 @@ The generated surface is intentionally conservative: unsupported ABI shapes such
 
 Install the optional bundler peer with `bun add -d unplugin@^3.8.0`.
 
-`unffi/unplugin` uses Clang to generate JavaScript bindings from project-local `.h` and `.hpp` files. It exports adapters for Vite, Rollup, Rolldown, Webpack, Rspack, Rsbuild, esbuild, Bun, Farm and Unloader. Watch builds invalidate the cached module when the configured header changes.
+`unffi/unplugin` uses Zig or Clang to generate JavaScript bindings from project-local `.h` and `.hpp` files. It exports adapters for Vite, Rollup, Rolldown, Webpack, Rspack, Rsbuild, esbuild, Bun, Farm and Unloader. Watch builds invalidate the cached module when the configured header changes.
 
 ```ts
 // vite.config.ts
@@ -196,7 +198,7 @@ The shared project covers native types, paths, system schemas and Node-API compa
 Bun, Deno and Node each have their own adapter project. Only the test project combines all three sets of globals.
 The files in `checks/` verify that unsupported globals stay unavailable.
 
-Mise pins Bun, Node and Deno. On Linux it also installs Clang, SQLite and zlib through conda-forge. The Linux OS tests use those libraries unless you set `UNFFI_SQLITE3_PATH` or `UNFFI_ZLIB_PATH`. On macOS install the Xcode Command Line Tools. Windows uses system DLLs and needs Clang with the Windows SDK for the C fixture. Set `CC` to override the fixture compiler.
+Mise pins Bun, Node and Deno. Linux uses Zig for compilation and linking, plus SQLite and zlib from conda-forge. The Linux OS tests use those libraries unless you set `UNFFI_SQLITE3_PATH` or `UNFFI_ZLIB_PATH`. On macOS install the Xcode Command Line Tools. Windows uses system DLLs and needs Clang with the Windows SDK for the C fixture. Set `CC` to override the fixture compiler.
 
 - `mise run test` builds the local fixture in `.fixtures/` and runs Bun and bundler checks.
 - `mise run test:os` tests the current platform on all three runtimes.

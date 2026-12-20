@@ -13,6 +13,11 @@ const output = resolve(
   '.fixtures',
   'math.' + (process.platform === 'win32' ? 'dll' : process.platform === 'darwin' ? 'dylib' : 'so'),
 )
-execFileSync(process.env.CC || 'clang', [...flags, '-O2', '-o', output, 'tests/fixtures/math.c'], {
-  stdio: 'inherit',
-})
+const zig = !process.env.CC && process.platform === 'linux'
+execFileSync(
+  process.env.CC || (zig ? process.env.ZIG || 'zig' : 'clang'),
+  [...(zig ? ['cc'] : []), ...flags, '-O2', '-o', output, 'tests/fixtures/math.c'],
+  {
+    stdio: 'inherit',
+  },
+)
