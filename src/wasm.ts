@@ -7,35 +7,60 @@ export type { InferArgs, InferResult, InferLibrary } from './define.js'
 
 // Keep this entry free of Node builtins so it can load directly in a browser.
 export const t = {
-  void: core.void, bool: core.bool,
-  i8: core.i8, i16: core.i16, i32: core.i32, i64: core.i64,
-  u8: core.u8, u16: core.u16, u32: core.u32, u64: core.u64,
-  f32: core.f32, f64: core.f64,
+  void: core.void,
+  bool: core.bool,
+  i8: core.i8,
+  i16: core.i16,
+  i32: core.i32,
+  i64: core.i64,
+  u8: core.u8,
+  u16: core.u16,
+  u32: core.u32,
+  u64: core.u64,
+  f32: core.f32,
+  f64: core.f64,
 }
 
 type Scalar = number | bigint | boolean
-export type WasmSchema = Record<string, {
-  readonly args: readonly CType<Scalar>[]
-  readonly returns: CType<Scalar | void>
-  readonly async?: boolean
-}>
+export type WasmSchema = Record<
+  string,
+  {
+    readonly args: readonly CType<Scalar>[]
+    readonly returns: CType<Scalar | void>
+    readonly async?: boolean
+  }
+>
 
 function convert(kind: CTypeKind, value: number | bigint): Scalar | void {
   switch (kind) {
-    case 'void': return
-    case 'bool': return Boolean(value)
-    case 'i8': return (Number(value) << 24) >> 24
-    case 'u8': return Number(value) & 255
-    case 'i16': return (Number(value) << 16) >> 16
-    case 'u16': return Number(value) & 65535
-    case 'u32': return Number(value) >>> 0
-    case 'u64': return BigInt.asUintN(64, value as bigint)
-    default: return value
+    case 'void':
+      return
+    case 'bool':
+      return Boolean(value)
+    case 'i8':
+      return (Number(value) << 24) >> 24
+    case 'u8':
+      return Number(value) & 255
+    case 'i16':
+      return (Number(value) << 16) >> 16
+    case 'u16':
+      return Number(value) & 65535
+    case 'u32':
+      return Number(value) >>> 0
+    case 'u64':
+      return BigInt.asUintN(64, value as bigint)
+    default:
+      return value
   }
 }
 
 function validate(name: string, type: CType<unknown>, result = false) {
-  if (type === core.usize || type === core.isize || !Object.hasOwn(t, type.kind) || (!result && type.kind === 'void')) {
+  if (
+    type === core.usize ||
+    type === core.isize ||
+    !Object.hasOwn(t, type.kind) ||
+    (!result && type.kind === 'void')
+  ) {
     throw new TypeError(`[unffi/wasm] ${name} requires fixed-width scalar types`)
   }
 }
@@ -61,7 +86,8 @@ function wrap(name: string, def: SymbolDef, calls: Map<string, Call>) {
 
 /** Bind scalar exports from an already instantiated WebAssembly module. */
 export function bindWasm<const S extends WasmSchema>(
-  exports: Readonly<Record<string, unknown>>, schema: S,
+  exports: Readonly<Record<string, unknown>>,
+  schema: S,
 ): InferLibrary<S> {
   const calls = new Map<string, Call>()
   const symbols = Object.create(null)
@@ -74,6 +100,15 @@ export function bindWasm<const S extends WasmSchema>(
     calls.set(name, fn as Call)
     symbols[name] = wrap(name, def, calls)
   }
-  function close() { calls.clear() }
-  return { symbols, close, [Symbol.dispose]: close, async [Symbol.asyncDispose]() { close() } }
+  function close() {
+    calls.clear()
+  }
+  return {
+    symbols,
+    close,
+    [Symbol.dispose]: close,
+    async [Symbol.asyncDispose]() {
+      close()
+    },
+  }
 }

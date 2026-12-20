@@ -1,0 +1,36 @@
+---
+title: WebAssembly
+description: Call C functions compiled to Wasm from browsers, workers and server runtimes.
+---
+
+Use `unffi/wasm` when you have a WebAssembly module that exports scalar functions. This entry has no Node imports. Your application instantiates the module and supplies its imports.
+
+```c title="math.c"
+int add(int a, int b) { return a + b; }
+```
+
+Compile it with Clang and the WebAssembly linker.
+
+```sh
+clang --target=wasm32 -O2 -nostdlib -Wl,--no-entry -Wl,--export=add math.c -o math.wasm
+```
+
+Serve the file with the `application/wasm` content type for streaming instantiation.
+
+```ts
+import { bindWasm, t } from 'unffi/wasm'
+
+const { instance } = await WebAssembly.instantiateStreaming(fetch('/math.wasm'))
+const lib = bindWasm(instance.exports, {
+  add: { args: [t.i32, t.i32], returns: t.i32 },
+})
+try {
+  console.log(lib.symbols.add(40, 2)) // 42
+} finally {
+  lib.close()
+}
+```
+
+The adapter accepts fixed-width integers, floating-point values, booleans and void results. It checks export names and argument counts. Match the scalar types to your C declarations. Use bigint for 64-bit integers.
+
+Strings, native pointers, buffers and callbacks require a separate memory or table interface. Closing the binding releases its references to the exports. The application still owns the instance. An async symbol returns a promise and executes on the calling thread.
