@@ -6,23 +6,46 @@ export interface TypeMappingOptions {
 }
 
 const builtinAliases: Record<string, string> = {
-  int8_t: 'i8', uint8_t: 'u8',
-  int16_t: 'i16', uint16_t: 'u16',
-  int32_t: 'i32', uint32_t: 'u32',
-  int64_t: 'i64', uint64_t: 'u64',
-  intmax_t: 'i64', uintmax_t: 'u64',
-  off_t: 'i64', useconds_t: 'u32',
-  in_port_t: 'u16', in_addr_t: 'u32',
+  int8_t: 'i8',
+  uint8_t: 'u8',
+  int16_t: 'i16',
+  uint16_t: 'u16',
+  int32_t: 'i32',
+  uint32_t: 'u32',
+  int64_t: 'i64',
+  uint64_t: 'u64',
+  intmax_t: 'i64',
+  uintmax_t: 'u64',
+  off_t: 'i64',
+  useconds_t: 'u32',
+  in_port_t: 'u16',
+  in_addr_t: 'u32',
   socklen_t: 'u32',
-  CFAbsoluteTime: 'f64', CFTimeInterval: 'f64',
-  CFOptionFlags: 'u64', CFHashCode: 'u64',
-  OSStatus: 'i32', UniChar: 'u16',
-  BYTE: 'u8', WORD: 'u16', WCHAR: 'u16',
-  SHORT: 'i16', USHORT: 'u16', INT: 'i32',
-  DWORD64: 'u64', LONGLONG: 'i64', ULONGLONG: 'u64',
-  LONG_PTR: 'i64', ULONG_PTR: 'u64', SIZE_T: 'u64', SSIZE_T: 'i64',
-  LPARAM: 'i64', WPARAM: 'u64', LRESULT: 'i64',
-  LPCWSTR: 'pointer', LPWSTR: 'pointer', LPVOID: 'pointer',
+  CFAbsoluteTime: 'f64',
+  CFTimeInterval: 'f64',
+  CFOptionFlags: 'u64',
+  CFHashCode: 'u64',
+  OSStatus: 'i32',
+  UniChar: 'u16',
+  BYTE: 'u8',
+  WORD: 'u16',
+  WCHAR: 'u16',
+  SHORT: 'i16',
+  USHORT: 'u16',
+  INT: 'i32',
+  DWORD64: 'u64',
+  LONGLONG: 'i64',
+  ULONGLONG: 'u64',
+  LONG_PTR: 'i64',
+  ULONG_PTR: 'u64',
+  SIZE_T: 'u64',
+  SSIZE_T: 'i64',
+  LPARAM: 'i64',
+  WPARAM: 'u64',
+  LRESULT: 'i64',
+  LPCWSTR: 'pointer',
+  LPWSTR: 'pointer',
+  LPVOID: 'pointer',
   bool: 'bool',
   _Bool: 'bool',
   char: 'i8',
@@ -106,13 +129,19 @@ export function mapCType(type: string, options: TypeMappingOptions = {}): AbiTyp
   }
 
   const key = normalizeAliasKey(normalized).replace(/^(.*(?:short|long))_int$/, '$1')
-  const windows = options.platform === 'windows' ||
+  const windows =
+    options.platform === 'windows' ||
     ((!options.platform || options.platform === 'portable') && process.platform === 'win32')
   // Windows uses LLP64. C long stays 32-bit even on 64-bit Windows.
-  const kind = options.aliases?.[key] ??
-    (windows && (key === 'long' || key === 'signed_long') ? 'i32'
-      : windows && key === 'unsigned_long' ? 'u32'
-      : Object.hasOwn(builtinAliases, key) ? builtinAliases[key] : undefined)
+  const kind =
+    options.aliases?.[key] ??
+    (windows && (key === 'long' || key === 'signed_long')
+      ? 'i32'
+      : windows && key === 'unsigned_long'
+        ? 'u32'
+        : Object.hasOwn(builtinAliases, key)
+          ? builtinAliases[key]
+          : undefined)
   if (kind !== undefined) return abiType(type, kind)
 
   return {

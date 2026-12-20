@@ -13,8 +13,7 @@ type MaybeAsync<Flag, Result> = Flag extends true ? Promise<Result> : Result
 export type InferArgs<S extends SymbolDef> = InferTuple<S['args']>
 export type InferResult<S extends SymbolDef> = MaybeAsync<S['async'], InferCType<S['returns']>>
 
-export type InferSymbolFn<S extends SymbolDef> =
-  (...args: InferArgs<S>) => InferResult<S>
+export type InferSymbolFn<S extends SymbolDef> = (...args: InferArgs<S>) => InferResult<S>
 
 export type InferLibrary<S extends SymbolsSchema> = {
   readonly symbols: { readonly [K in keyof S]: InferSymbolFn<S[K]> }

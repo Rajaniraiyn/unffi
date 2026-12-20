@@ -17,14 +17,14 @@ export interface BunT extends CoreT {
      * 64-bit signed integer that returns `number` when the value fits in a
      * safe integer, `bigint` otherwise. Same as `FFIType.i64_fast`.
      */
-    readonly i64_fast:   CType<number | bigint>
+    readonly i64_fast: CType<number | bigint>
     /**
      * 64-bit unsigned integer that returns `number` when the value fits in a
      * safe integer, `bigint` otherwise. Same as `FFIType.u64_fast`.
      */
-    readonly u64_fast:   CType<number | bigint>
+    readonly u64_fast: CType<number | bigint>
     /** NAPI environment pointer for interop with Node-API addons. */
-    readonly napi_env:   CType<unknown>
+    readonly napi_env: CType<unknown>
     /** NAPI value for interop with Node-API addons. */
     readonly napi_value: CType<unknown>
   }
@@ -35,28 +35,28 @@ const [major = 0, minor = 0] = Bun.version.split('.').map(Number)
 const nativeStrings = major > 1 || (major === 1 && minor >= 5)
 
 const coreFFITypes: Record<CTypeKind, FFIType> = {
-  void:     FFIType.void,
-  bool:     FFIType.bool,
-  i8:       FFIType.int8_t,
-  i16:      FFIType.int16_t,
-  i32:      FFIType.int32_t,
-  i64:      FFIType.int64_t,
-  u8:       FFIType.uint8_t,
-  u16:      FFIType.uint16_t,
-  u32:      FFIType.uint32_t,
-  u64:      FFIType.uint64_t,
-  f32:      FFIType.float,
-  f64:      FFIType.double,
-  cstring:  FFIType.cstring,
-  pointer:  FFIType.ptr,
-  buffer:   FFIType.ptr,
+  void: FFIType.void,
+  bool: FFIType.bool,
+  i8: FFIType.int8_t,
+  i16: FFIType.int16_t,
+  i32: FFIType.int32_t,
+  i64: FFIType.int64_t,
+  u8: FFIType.uint8_t,
+  u16: FFIType.uint16_t,
+  u32: FFIType.uint32_t,
+  u64: FFIType.uint64_t,
+  f32: FFIType.float,
+  f64: FFIType.double,
+  cstring: FFIType.cstring,
+  pointer: FFIType.ptr,
+  buffer: FFIType.ptr,
   function: FFIType.function,
 }
 
 const bunFFITypes: Record<string, FFIType> = {
-  'bun:i64_fast':   FFIType.i64_fast,
-  'bun:u64_fast':   FFIType.u64_fast,
-  'bun:napi_env':   FFIType.napi_env,
+  'bun:i64_fast': FFIType.i64_fast,
+  'bun:u64_fast': FFIType.u64_fast,
+  'bun:napi_env': FFIType.napi_env,
   'bun:napi_value': FFIType.napi_value,
 }
 
@@ -69,9 +69,9 @@ function getFFIType(kind: string): FFIType {
 }
 
 const bunExtensions = {
-  i64_fast:   { kind: 'bun:i64_fast'   } as unknown as CType<number | bigint>,
-  u64_fast:   { kind: 'bun:u64_fast'   } as unknown as CType<number | bigint>,
-  napi_env:   { kind: 'bun:napi_env'   } as unknown as CType<unknown>,
+  i64_fast: { kind: 'bun:i64_fast' } as unknown as CType<number | bigint>,
+  u64_fast: { kind: 'bun:u64_fast' } as unknown as CType<number | bigint>,
+  napi_env: { kind: 'bun:napi_env' } as unknown as CType<unknown>,
   napi_value: { kind: 'bun:napi_value' } as unknown as CType<unknown>,
 }
 
@@ -83,7 +83,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
 
   for (const [name, def] of Object.entries(schema)) {
     bunSymbols[name] = {
-      args:    def.args.map((a: CType<unknown>) => getFFIType(a.kind)),
+      args: def.args.map((a: CType<unknown>) => getFFIType(a.kind)),
       returns: getFFIType(def.returns.kind),
       ...(def.async && { nonblocking: true }),
     }
@@ -97,19 +97,17 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
   for (const [name, def] of Object.entries(schema)) {
     const rawFn = (lib.symbols as Record<string, (...a: unknown[]) => unknown>)[name]!
 
-    const cstringInIdx = nativeStrings ? [] : def.args
-      .map((a: CType<unknown>, i: number) => (a.kind === 'cstring'  ? i : -1))
-      .filter((i: number) => i !== -1)
+    const cstringInIdx = nativeStrings
+      ? []
+      : def.args
+          .map((a: CType<unknown>, i: number) => (a.kind === 'cstring' ? i : -1))
+          .filter((i: number) => i !== -1)
     const callbackIdx = def.args
       .map((a: CType<unknown>, i: number) => (a.kind === 'function' ? i : -1))
       .filter((i: number) => i !== -1)
     const returnsCstring = !nativeStrings && def.returns.kind === 'cstring'
 
-    if (
-      cstringInIdx.length === 0 &&
-      callbackIdx.length  === 0 &&
-      !returnsCstring
-    ) {
+    if (cstringInIdx.length === 0 && callbackIdx.length === 0 && !returnsCstring) {
       symbols[name] = def.async ? async (...args: unknown[]) => rawFn(...args) : rawFn
       continue
     }
@@ -123,7 +121,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
       }
 
       for (const i of callbackIdx) {
-        const cb     = def.args[i] as CCallback<readonly CType<unknown>[], CType<unknown>>
+        const cb = def.args[i] as CCallback<readonly CType<unknown>[], CType<unknown>>
         const userFn = wrapped[i] as (...a: unknown[]) => unknown
         const cache = callbacks.forType(cb)
         const existing = cache.get(userFn)
@@ -135,20 +133,24 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
           .map((a: CType<unknown>, j: number) => (a.kind === 'cstring' ? j : -1))
           .filter((j: number) => j !== -1)
 
-        const wrappedFn = cbCstrIdx.length === 0
-          ? userFn
-          : (...cbArgs: unknown[]) => {
-              for (const j of cbCstrIdx) {
-                const p = cbArgs[j]
-                cbArgs[j] = typeof p === 'number'
-                  ? new CString(p as Pointer).toString()
-                  : p == null ? null : String(p)
+        const wrappedFn =
+          cbCstrIdx.length === 0
+            ? userFn
+            : (...cbArgs: unknown[]) => {
+                for (const j of cbCstrIdx) {
+                  const p = cbArgs[j]
+                  cbArgs[j] =
+                    typeof p === 'number'
+                      ? new CString(p as Pointer).toString()
+                      : p == null
+                        ? null
+                        : String(p)
+                }
+                return userFn(...cbArgs)
               }
-              return userFn(...cbArgs)
-            }
 
         const jsCb = new JSCallback(wrappedFn, {
-          args:    cb.argTypes.map((a: CType<unknown>) => getFFIType(a.kind)),
+          args: cb.argTypes.map((a: CType<unknown>) => getFFIType(a.kind)),
           returns: getFFIType(cb.returnType.kind),
         })
         cache.set(userFn, jsCb)
@@ -170,9 +172,9 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
 
   let closed = false
   function close() {
-    if (closed) return  // idempotent: safe to call after `using` already disposed
+    if (closed) return // idempotent: safe to call after `using` already disposed
     closed = true
-    callbacks.close(cb => cb.close())
+    callbacks.close((cb) => cb.close())
     lib.close()
   }
 
@@ -180,6 +182,8 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
     symbols: symbols as InferLibrary<S>['symbols'],
     close,
     [Symbol.dispose]: close,
-    [Symbol.asyncDispose]() { return Promise.resolve(close()) },
+    [Symbol.asyncDispose]() {
+      return Promise.resolve(close())
+    },
   }
 }

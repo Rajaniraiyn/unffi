@@ -44,7 +44,7 @@ function linuxPathSet(env: string, bare: string): LinuxLibraryPathSet {
   return {
     env,
     bare,
-    candidates: [bare, ...ubuntuLibraryDirs.map(dir => `${dir}/${bare}`)],
+    candidates: [bare, ...ubuntuLibraryDirs.map((dir) => `${dir}/${bare}`)],
     systemDirs: ubuntuLibraryDirs,
   }
 }
@@ -61,7 +61,7 @@ function resolveLinuxLibraryPath(paths: LinuxLibraryPathSet, pathOverride?: stri
 function resolveLinuxEnvOverride(value: string, paths: LinuxLibraryPathSet): string {
   const values = value.split(':').filter(Boolean)
   const searchDirs = values.filter(isDirectorySearchValue)
-  const directValues = values.filter(item => !isDirectorySearchValue(item))
+  const directValues = values.filter((item) => !isDirectorySearchValue(item))
 
   if (directValues.length > 0) {
     return resolveLinuxInput(directValues[0]!, paths)

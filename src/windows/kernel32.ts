@@ -30,5 +30,8 @@ export const kernel32Schema = {
 } as const satisfies SymbolsSchema
 
 export async function openKernel32(pathOverride?: string): Promise<InferLibrary<typeof kernel32Schema>> {
-  return dlopen(resolveBindingLibraryPathSync(kernel32LibraryPaths, { platform: 'win32', pathOverride }), kernel32Schema)
+  return dlopen(
+    resolveBindingLibraryPathSync(kernel32LibraryPaths, { platform: 'win32', pathOverride }),
+    kernel32Schema,
+  )
 }

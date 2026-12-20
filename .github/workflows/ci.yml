@@ -8,6 +8,8 @@ on:
 jobs:
   test:
     name: ${{ matrix.name }}
+    env:
+      MISE_NODE_VERSION: ${{ matrix.node-version || '26.15.1' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -23,81 +25,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Every runtime needs bun for install + build.
-      - uses: oven-sh/setup-bun@v2
-
-      - if: matrix.runtime == 'deno'
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-
-      - if: matrix.runtime == 'node'
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-
-      - run: bun install --frozen-lockfile
-
-      - run: bun run build
-
-      - run: cc -shared -fPIC -o /tmp/unffi_math.so tests/fixtures/math.c
-
-      - if: matrix.runtime == 'bun'
-        run: |
-          bun run typecheck:tests
-          bun test
-          bun tests/smoke/ffi.mjs
-          bun tests/smoke/unplugin.mjs
-
-      # --- deno ---
-      - if: matrix.runtime == 'deno'
-        run: deno check dist/adapters/deno.js
-
-      # --- node (koffi fallback & native node:ffi) ---
-      - if: matrix.runtime == 'node'
-        run: node tests/koffi-bigint-built.mjs
-
-      - if: matrix.runtime == 'node'
-        run: node ${{ matrix.ffi_flag }} tests/smoke/ffi.mjs
-
-      - if: matrix.runtime == 'deno'
-        run: deno run --allow-ffi --allow-env --allow-read tests/smoke/ffi.mjs
+      - uses: jdx/mise-action@v5
+      - run: mise run test
+        if: matrix.runtime == 'bun'
+      - run: mise run test:deno
+        if: matrix.runtime == 'deno'
+      - run: mise run test:node
+        if: matrix.runtime == 'node'
+        env:
+          NODE_OPTIONS: ${{ matrix.ffi_flag }}
 
   os-bindings:
-    name: os-bindings-${{ matrix.name }}
+    name: os-bindings-${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: linux,   os: ubuntu-latest,  module: linux,   bun-test: "tests/linux.test.ts tests/linux-generated.test.ts" }
-          - { name: macos,   os: macos-latest,   module: macos,   bun-test: "tests/macos.test.ts tests/macos-generated.test.ts" }
-          - { name: windows, os: windows-latest, module: windows, bun-test: "tests/windows.test.ts tests/windows-generated.test.ts" }
-
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
-
-      - uses: oven-sh/setup-bun@v2
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-
-      - run: bun install --frozen-lockfile
-
-      - run: bun run build
-
-      - if: matrix.module == 'linux'
-        run: bun test tests/paths.test.ts
-
-      - run: bun test ${{ matrix.bun-test }}
-
-      - run: bun tests/smoke/os-bindings.mjs ${{ matrix.module }}
-
-      - run: node tests/smoke/os-bindings.mjs ${{ matrix.module }}
-
-      - run: deno run --allow-ffi --allow-env --allow-read tests/smoke/os-bindings.mjs ${{ matrix.module }}
+      - uses: jdx/mise-action@v5
+      - run: mise run test:os

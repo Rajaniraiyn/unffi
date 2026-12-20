@@ -140,6 +140,23 @@ await using math = await openMath()
 
 Full API docs: [unffi.rajaniraiyn.dev](https://unffi.rajaniraiyn.dev)
 
+## Development
+
+Use [mise](https://mise.jdx.dev/) from the repository root. Review `mise.toml`, then run the following commands.
+
+```sh
+mise trust
+mise install
+mise run check
+```
+
+Mise pins Bun, Node and Deno. On Linux it also installs Clang, SQLite and zlib through conda-forge. The Linux OS tests use those libraries unless you set `UNFFI_SQLITE3_PATH` or `UNFFI_ZLIB_PATH`. On macOS install the Xcode Command Line Tools. Windows uses system DLLs and needs Clang with the Windows SDK for the C fixture. Set `CC` to override the fixture compiler.
+
+- `mise run test` builds the local fixture in `.fixtures/` and runs Bun and bundler checks.
+- `mise run test:os` tests the current platform on all three runtimes.
+- `MISE_NODE_VERSION=24 mise run test:node` exercises Koffi on Node 24.
+- `mise run docs` serves the docs. `mise run docs:build` exports the static site.
+
 ## License
 
 MIT

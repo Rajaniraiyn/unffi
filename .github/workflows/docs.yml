@@ -7,6 +7,8 @@ on:
       - 'docs/**'
       - 'src/**'
       - '.github/workflows/docs.yml'
+      - 'mise.toml'
+      - 'bun.lock'
   workflow_dispatch:
 
 permissions:
@@ -23,19 +25,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: bun node
 
-      - run: bun install
-
-      # Build root unffi package — docs twoslash code samples may import 'unffi'.
-      - run: bun run build
-
-      # Re-install so bun refreshes its file: snapshot of unffi with dist/.
-      - run: bun install
-
-      - run: bun run --cwd docs build
-        env:
-          NODE_ENV: production
+      - run: mise run docs:build
 
       # GitHub Pages serves the docs/out static export. Disable Jekyll so
       # paths starting with _ (Next's _next/) are served.

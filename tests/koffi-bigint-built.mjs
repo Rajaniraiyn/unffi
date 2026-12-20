@@ -1,8 +1,9 @@
+import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
 import { dlopen, t } from '../dist/adapters/koffi.js'
 
-const lib = dlopen('/tmp/unffi_math', {
+const lib = dlopen(resolve('.fixtures/math'), {
   add_u64: { args: [t.u64, t.u64], returns: t.u64 },
   add_i64: { args: [t.i64, t.i64], returns: t.i64, async: true },
 })

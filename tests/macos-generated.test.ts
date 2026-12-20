@@ -25,7 +25,7 @@ describe('macOS generated library modules', () => {
     await using security = await openSecurity()
     const bytes = new Uint8Array(16)
     expect(security.symbols.SecRandomCopyBytes(null, BigInt(bytes.byteLength), bytes)).toBe(0)
-    expect(bytes.some(byte => byte !== 0)).toBe(true)
+    expect(bytes.some((byte) => byte !== 0)).toBe(true)
   })
 
   test('imports SystemConfiguration subpath metadata', () => {

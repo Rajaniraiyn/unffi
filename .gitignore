@@ -3,3 +3,4 @@ dist
 *.tsbuildinfo
 *.node
 !tests/fixtures/*.node
+.fixtures/

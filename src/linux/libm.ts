@@ -53,5 +53,8 @@ export const libmSchema = {
 } as const satisfies SymbolsSchema
 
 export async function openLibm(pathOverride?: string): Promise<InferLibrary<typeof libmSchema>> {
-  return dlopen(resolveBindingLibraryPathSync(libmLibraryPaths, { platform: 'linux', pathOverride }), libmSchema)
+  return dlopen(
+    resolveBindingLibraryPathSync(libmLibraryPaths, { platform: 'linux', pathOverride }),
+    libmSchema,
+  )
 }

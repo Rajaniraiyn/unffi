@@ -1,0 +1,65 @@
+# See README.md for host SDK requirements.
+[tools]
+bun = "1.5.0"
+node = "26.15.1"
+deno = "2.9.9"
+# macOS uses Xcode's SDK and system dylibs. Windows uses system DLLs.
+clang = { version = "23.1.7", os = ["linux"] }
+"conda:libsqlite" = { version = "3.55.0", os = ["linux"] }
+"conda:libzlib" = { version = "1.3.2", os = ["linux"] }
+
+[tasks.deps]
+description = "Install the locked workspace dependencies"
+run = "bun install --frozen-lockfile"
+
+[tasks.build]
+depends = ["deps"]
+run = "bun run build"
+
+[tasks.fixture]
+description = "Compile the native FFI test library for this checkout"
+run = "bun scripts/fixture.ts"
+
+[tasks.test]
+description = "Run the Bun tests and exercise a generated binding"
+depends = ["build", "fixture"]
+run = [
+  "bun check",
+  "bun lint --max-warnings=0 src tests scripts",
+  "bun fmt --check src tests scripts",
+  "bun test",
+  "bun tests/smoke/ffi.mjs",
+  "bun tests/smoke/unplugin.mjs",
+]
+
+[tasks."test:node"]
+depends = ["build", "fixture"]
+run = ["node tests/koffi-bigint-built.mjs", "node tests/smoke/ffi.mjs"]
+
+[tasks."test:deno"]
+depends = ["build", "fixture"]
+run = [
+  "deno check dist/adapters/deno.js",
+  "deno run --allow-ffi --allow-env --allow-read tests/smoke/ffi.mjs",
+]
+
+[tasks."test:os"]
+description = "Exercise the host's system libraries on all three runtimes"
+depends = ["build"]
+run = "bun scripts/test-os.ts"
+
+[tasks.check]
+description = "Run all local runtime and platform checks"
+depends = ["test", "test:node", "test:deno", "test:os"]
+
+[tasks.docs]
+depends = ["build"]
+run = "bun run --cwd docs dev"
+
+[tasks."docs:build"]
+depends = ["build"]
+run = ["bun install --frozen-lockfile", "bun run --cwd docs build"]
+
+[tasks.bench]
+depends = ["build", "fixture"]
+run = ["bun scripts/bench.mjs", "node scripts/bench.mjs"]

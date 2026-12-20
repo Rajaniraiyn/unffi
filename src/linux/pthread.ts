@@ -14,5 +14,8 @@ export const pthreadSchema = {
 } as const satisfies SymbolsSchema
 
 export async function openPthread(pathOverride?: string): Promise<InferLibrary<typeof pthreadSchema>> {
-  return dlopen(resolveBindingLibraryPathSync(pthreadLibraryPaths, { platform: 'linux', pathOverride }), pthreadSchema)
+  return dlopen(
+    resolveBindingLibraryPathSync(pthreadLibraryPaths, { platform: 'linux', pathOverride }),
+    pthreadSchema,
+  )
 }

@@ -17,5 +17,8 @@ export const user32Schema = {
 } as const satisfies SymbolsSchema
 
 export async function openUser32(pathOverride?: string): Promise<InferLibrary<typeof user32Schema>> {
-  return dlopen(resolveBindingLibraryPathSync(user32LibraryPaths, { platform: 'win32', pathOverride }), user32Schema)
+  return dlopen(
+    resolveBindingLibraryPathSync(user32LibraryPaths, { platform: 'win32', pathOverride }),
+    user32Schema,
+  )
 }

@@ -72,7 +72,7 @@ export function resolveLibraryPathSync(input: string, options: LibraryPathOption
   }
 
   if (isBareName(input)) {
-    const bareCandidate = candidates.find(candidate => !isPathCandidate(candidate))
+    const bareCandidate = candidates.find((candidate) => !isPathCandidate(candidate))
     if (bareCandidate && options.allowBare !== false) {
       return bareCandidate
     }
@@ -91,12 +91,10 @@ export function resolveBindingLibraryPathSync(
 ): string {
   const platform = options.platform ?? currentPlatform()
   const readEnv = options.envReader ?? ((name: string) => process.env[name])
-  const inputs = options.pathOverride !== undefined
-    ? [options.pathOverride]
-    : [
-        ...(paths.env !== undefined ? splitEnvValue(readEnv(paths.env), platform) : []),
-        ...paths.candidates,
-      ]
+  const inputs =
+    options.pathOverride !== undefined
+      ? [options.pathOverride]
+      : [...(paths.env !== undefined ? splitEnvValue(readEnv(paths.env), platform) : []), ...paths.candidates]
 
   let lastError: unknown
   for (const input of inputs) {
@@ -122,18 +120,18 @@ function currentPlatform(): LibraryPlatform {
 
 function inputVariants(input: string, extensions: readonly string[]): string[] {
   if (hasDynamicExtension(input)) return [input]
-  return [...extensions.map(extension => `${input}${extension}`), input]
+  return [...extensions.map((extension) => `${input}${extension}`), input]
 }
 
 function dirVariants(dir: string, candidates: readonly string[], platform: LibraryPlatform): string[] {
-  return candidates.map(candidate => joinPath(platform, dir, basenameForPlatform(platform, candidate)))
+  return candidates.map((candidate) => joinPath(platform, dir, basenameForPlatform(platform, candidate)))
 }
 
 function envDirs(options: LibraryPathOptions, platform: LibraryPlatform): string[] {
   const names = options.env ?? []
   const readEnv = options.envReader ?? ((name: string) => process.env[name])
 
-  return names.flatMap(name => {
+  return names.flatMap((name) => {
     return splitEnvValue(readEnv(name), platform)
   })
 }
@@ -146,8 +144,7 @@ function splitEnvValue(value: string | undefined, platform: LibraryPlatform): st
 
 function hasDynamicExtension(path: string): boolean {
   const lower = path.toLowerCase()
-  return DYNAMIC_EXTENSIONS.some(extension => lower.endsWith(extension))
-    || /\.so(?:\.\d+)+$/.test(lower)
+  return DYNAMIC_EXTENSIONS.some((extension) => lower.endsWith(extension)) || /\.so(?:\.\d+)+$/.test(lower)
 }
 
 function isBareName(path: string): boolean {
@@ -155,26 +152,28 @@ function isBareName(path: string): boolean {
 }
 
 function isPathCandidate(path: string): boolean {
-  return isAbsoluteForAnyPlatform(path)
-    || path.startsWith('./')
-    || path.startsWith('../')
-    || path.startsWith('.\\')
-    || path.startsWith('..\\')
-    || path.includes('/')
-    || path.includes('\\')
+  return (
+    isAbsoluteForAnyPlatform(path) ||
+    path.startsWith('./') ||
+    path.startsWith('../') ||
+    path.startsWith('.\\') ||
+    path.startsWith('..\\') ||
+    path.includes('/') ||
+    path.includes('\\')
+  )
 }
 
 function isMacOSSharedCacheCandidate(path: string, platform: LibraryPlatform): boolean {
-  return platform === 'darwin'
-    && (path.startsWith('/usr/lib/') || path.startsWith('/System/Library/'))
-    && !path.toLowerCase().endsWith('.node')
-    && (!path.includes('.framework/') || !path.endsWith('.dylib'))
+  return (
+    platform === 'darwin' &&
+    (path.startsWith('/usr/lib/') || path.startsWith('/System/Library/')) &&
+    !path.toLowerCase().endsWith('.node') &&
+    (!path.includes('.framework/') || !path.endsWith('.dylib'))
+  )
 }
 
 function isAbsoluteForAnyPlatform(path: string): boolean {
-  return isAbsolute(path)
-    || win32.isAbsolute(path)
-    || /^[A-Za-z]:[\\/]/.test(path)
+  return isAbsolute(path) || win32.isAbsolute(path) || /^[A-Za-z]:[\\/]/.test(path)
 }
 
 function pathForExistence(path: string, cwd: string): string {
