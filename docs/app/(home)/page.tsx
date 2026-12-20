@@ -1,67 +1,61 @@
-import Link from 'next/link';
-import { home } from 'collections/server';
-import { getMDXComponents } from '@/components/mdx';
-import { appName, docsRoute, gitConfig } from '@/lib/shared';
+import { ArrowRight, Braces, FileCode2, Orbit } from 'lucide-react'
+import Link from 'next/link'
+import { BindingBrowser, Example, Install } from '@/components/landing'
+import './home.css'
 
-const codeSnippet = home.find((entry) => entry.info.path === 'code.mdx');
-const githubUrl = `https://github.com/${gitConfig.user}/${gitConfig.repo}`;
+export const metadata = {
+  title: 'UnFFI | Call native code from TypeScript',
+  description:
+    'Use typed C bindings in Bun, Deno and Node.js. Search native functions by platform or generate bindings from a header.',
+}
+
+const guides = [
+  [Braces, 'Define a schema', 'Match C arguments and return types to TypeScript.', 'schema'],
+  [FileCode2, 'Start from a header', 'Generate bindings from a local .h or .hpp file.', 'binding-generation'],
+  [Orbit, 'Run in the browser', 'Compile C to WebAssembly and bind its exports.', 'runtimes/wasm'],
+] as const
 
 export default function HomePage() {
-  const Snippet = codeSnippet?.body;
-
   return (
-    <main className="flex flex-1 flex-col">
-      <section className="border-fd-border border-b">
-        <div className="mx-auto flex max-w-4xl flex-col items-start px-8 pt-20 pb-16 sm:pt-28 sm:pb-20">
-          <h1 className="text-fd-foreground text-5xl font-semibold tracking-tight sm:text-6xl">
-            {appName}
-          </h1>
-          <p className="text-fd-muted-foreground mt-4 max-w-lg text-lg leading-relaxed">
-            Call any native library from Bun, Deno, or Node with one schema —
-            your own shared libraries or built-in OS bindings for libc, CoreFoundation,
-            kernel32, and more.
-          </p>
-          <div className="mt-8 flex items-center gap-3">
-            <Link
-              href={`${docsRoute}/getting-started`}
-              className="bg-fd-primary text-fd-primary-foreground hover:bg-fd-primary/90 inline-flex h-9 items-center rounded-md px-4 text-sm font-medium transition-colors"
-            >
-              Get started
-            </Link>
-            <a
-              href={githubUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-fd-muted-foreground hover:text-fd-foreground text-sm transition-colors"
-            >
-              GitHub →
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <div className="mx-auto max-w-4xl px-8 py-16 sm:py-20">
-          {Snippet ? (
-            <div className="prose">
-              <Snippet components={getMDXComponents()} />
+    <main className="landing">
+      <section className="intro">
+        <div className="home-width hero">
+          <div>
+            <div className="eyebrow">
+              <span /> Bun / Deno / Node.js
             </div>
-          ) : null}
-          <p className="text-fd-muted-foreground mt-6 text-sm leading-relaxed">
-            Same source on Bun, Deno, and Node — the right FFI backend loads via{' '}
-            <code className="font-mono">package.json</code> exports conditions.{' '}
-            See{' '}
-            <Link href={`${docsRoute}/schema`} className="underline underline-offset-2">
-              Schema &amp; types
-            </Link>{' '}
-            for interactive type hovers, or{' '}
-            <Link href={`${docsRoute}/system-libraries`} className="underline underline-offset-2">
-              System libraries
-            </Link>{' '}
-            for shipped OS bindings.
-          </p>
+            <h1>
+              Call native code
+              <br />
+              from <em>TypeScript.</em>
+            </h1>
+            <p>Describe a C function once. Get typed arguments and return values wherever you call it.</p>
+            <Install />
+            <div className="hero-links">
+              <Link className="primary" href="/docs/getting-started">
+                Get started <ArrowRight size={17} />
+              </Link>
+              <a href="#bindings">Explore bindings ↓</a>
+            </div>
+          </div>
+          <Example />
         </div>
       </section>
+      <section className="home-width catalog" id="bindings">
+        <h2>System bindings</h2>
+        <BindingBrowser />
+      </section>
+      <div className="home-width guide-links">
+        {guides.map(([Icon, title, text, url]) => (
+          <Link key={url} href={'/docs/' + url}>
+            <Icon size={23} />
+            <h3>
+              {title} <ArrowRight size={16} />
+            </h3>
+            <p>{text}</p>
+          </Link>
+        ))}
+      </div>
     </main>
-  );
+  )
 }

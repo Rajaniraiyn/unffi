@@ -1,6 +1,6 @@
 ---
 title: Node.js (native)
-description: Using unffi with native node:ffi (Node ≥26.3.0) — no build step, built-in FFI.
+description: Load shared libraries with experimental node:ffi.
 ---
 
 On Node 26.3 and later, unffi detects [experimental native FFI](https://nodejs.org/api/ffi.html) automatically. If the module is disabled or unavailable, unffi loads Koffi on demand. A schema with Koffi-specific types also uses Koffi for the whole library.
@@ -15,11 +15,11 @@ node main.mjs
 import { dlopen, t } from 'unffi'
 
 const lib = await dlopen('./libmath.dylib', {
-  add:  { args: [t.i32, t.i32], returns: t.i32 },
-  sqrt: { args: [t.f64],        returns: t.f64 },
+  add: { args: [t.i32, t.i32], returns: t.i32 },
+  sqrt: { args: [t.f64], returns: t.f64 },
 })
 
-const sum  = lib.symbols.add(3, 4)
+const sum = lib.symbols.add(3, 4)
 //    ^?
 const root = lib.symbols.sqrt(2.0)
 //    ^?

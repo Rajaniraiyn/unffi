@@ -19,11 +19,13 @@ import { vite as unffi } from 'unffi/unplugin'
 export default {
   plugins: [
     unffi({
-      entries: [{
-        name: 'math',
-        header: './native/math.h',
-        libraryNames: ['./native/libmath'],
-      }],
+      entries: [
+        {
+          name: 'math',
+          header: './native/math.h',
+          libraryNames: ['./native/libmath'],
+        },
+      ],
     }),
   ],
 }
@@ -39,15 +41,15 @@ The plugin exports adapters for Vite, Rollup, Rolldown, Webpack, Rspack, Rsbuild
 
 ## Entry options
 
-| Option | Description |
-|---|---|
-| `name` | Virtual module name, used in `virtual:unffi/bindings/<name>`. |
-| `header` | Path to the `.h` or `.hpp` file. |
-| `libraryNames` | Library candidates passed to the generated `open*()` helper. |
-| `includeDirs` | Extra header include directories. |
-| `defines` | Preprocessor definitions. |
-| `platform` | Optional platform hint: `macos`, `linux`, `windows`, or `portable`. |
-| `env` | Optional `UNFFI_*_PATH` override name. |
+| Option         | Description                                                         |
+| -------------- | ------------------------------------------------------------------- |
+| `name`         | Virtual module name, used in `virtual:unffi/bindings/<name>`.       |
+| `header`       | Path to the `.h` or `.hpp` file.                                    |
+| `libraryNames` | Library candidates passed to the generated `open*()` helper.        |
+| `includeDirs`  | Extra header include directories.                                   |
+| `defines`      | Preprocessor definitions.                                           |
+| `platform`     | Optional platform hint: `macos`, `linux`, `windows`, or `portable`. |
+| `env`          | Optional `UNFFI_*_PATH` override name.                              |
 
 ## Parser model
 
@@ -58,5 +60,6 @@ The parser follows local typedefs, recognizes fixed-width integers and uses 32-b
 Unsupported shapes are skipped instead of guessed: C++ classes, templates, Objective-C messaging, COM vtables, variadic functions, bitfields, and ownership-heavy structs need explicit wrappers.
 
 <Callout type="warn">
-Generated bindings are only as safe as the native symbols you choose. Start with scalar, `cstring`, and caller-owned `buffer` APIs.
+  Generated bindings are only as safe as the native symbols you choose. Start with scalar, `cstring`, and
+  caller-owned `buffer` APIs.
 </Callout>

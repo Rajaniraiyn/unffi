@@ -3,7 +3,7 @@ title: Schema & types
 description: How to describe native symbols and what TypeScript infers from your schema.
 ---
 
-The schema you pass to `dlopen` is the source of truth. TypeScript infers every argument and return type at compile time — no codegen, no decorators, no type annotations to maintain.
+TypeScript uses the schema passed to `dlopen` to infer each function signature. Match it to the native header before calling a symbol.
 
 Hover the identifiers to see what TypeScript knows:
 
@@ -11,8 +11,8 @@ Hover the identifiers to see what TypeScript knows:
 import { dlopen, t } from 'unffi'
 
 const lib = await dlopen('./math.dylib', {
-  add:   { args: [t.i32, t.i32], returns: t.i32 },
-  greet: { args: [t.cstring],    returns: t.cstring },
+  add: { args: [t.i32, t.i32], returns: t.i32 },
+  greet: { args: [t.cstring], returns: t.cstring },
 })
 
 const sum = lib.symbols.add(2, 3)
@@ -26,7 +26,7 @@ const hello = lib.symbols.greet('world')
 
 ## What types are
 
-Each `t.*` value is a `CType<T>` token — it carries the C type name and the JS type `T` as a phantom parameter. `dlopen` maps the whole schema through `InferLibrary<S>`:
+Each `t.*` value is a `CType<T>` token. It carries the C type name and the JS type `T` as a phantom parameter. `dlopen` maps the whole schema through `InferLibrary<S>`:
 
 ```ts twoslash
 import { t } from 'unffi'
@@ -43,34 +43,34 @@ const cb = t.fn([t.i32, t.i32], t.i32)
 
 ## Primitives
 
-| Type | C type | TypeScript |
-|---|---|---|
-| `t.void` | `void` | `undefined` |
-| `t.bool` | `bool` | `boolean` |
-| `t.i8` | `int8_t` | `number` |
-| `t.u8` | `uint8_t` | `number` |
-| `t.i16` | `int16_t` | `number` |
-| `t.u16` | `uint16_t` | `number` |
-| `t.i32` | `int32_t` | `number` |
-| `t.u32` | `uint32_t` | `number` |
-| `t.i64` | `int64_t` | `bigint` |
-| `t.u64` | `uint64_t` | `bigint` |
-| `t.f32` | `float` | `number` |
-| `t.f64` | `double` | `number` |
-| `t.cstring` | `const char*` | `string` (UTF-8, NUL-terminated) |
-| `t.pointer` | `void*` | `bigint \| null` |
-| `t.usize` | `size_t` on a 64-bit ABI | `bigint` |
-| `t.isize` | `intptr_t` on a 64-bit ABI | `bigint` |
-| `t.bytes` | byte buffer argument | `Uint8Array` |
-| `t.utf16` | UTF-16 buffer argument | `Uint16Array` |
-| `t.view<Int32Array>()` | signed 32-bit array argument | `Int32Array` |
-| `t.buffer` | `void*` | `ArrayBufferView` (zero-copy) |
+| Type                   | C type                       | TypeScript                       |
+| ---------------------- | ---------------------------- | -------------------------------- |
+| `t.void`               | `void`                       | `undefined`                      |
+| `t.bool`               | `bool`                       | `boolean`                        |
+| `t.i8`                 | `int8_t`                     | `number`                         |
+| `t.u8`                 | `uint8_t`                    | `number`                         |
+| `t.i16`                | `int16_t`                    | `number`                         |
+| `t.u16`                | `uint16_t`                   | `number`                         |
+| `t.i32`                | `int32_t`                    | `number`                         |
+| `t.u32`                | `uint32_t`                   | `number`                         |
+| `t.i64`                | `int64_t`                    | `bigint`                         |
+| `t.u64`                | `uint64_t`                   | `bigint`                         |
+| `t.f32`                | `float`                      | `number`                         |
+| `t.f64`                | `double`                     | `number`                         |
+| `t.cstring`            | `const char*`                | `string` (UTF-8, NUL-terminated) |
+| `t.pointer`            | `void*`                      | `bigint \| null`                 |
+| `t.usize`              | `size_t` on a 64-bit ABI     | `bigint`                         |
+| `t.isize`              | `intptr_t` on a 64-bit ABI   | `bigint`                         |
+| `t.bytes`              | byte buffer argument         | `Uint8Array`                     |
+| `t.utf16`              | UTF-16 buffer argument       | `Uint16Array`                    |
+| `t.view<Int32Array>()` | signed 32-bit array argument | `Int32Array`                     |
+| `t.buffer`             | `void*`                      | `ArrayBufferView` (zero-copy)    |
 
-**`t.cstring`** — decoded to a JS `string` on output. On input, unffi encodes the string to a temporary NUL-terminated buffer for the call's duration.
+**`t.cstring`** is decoded to a JS `string` on output. On input, unffi encodes the string to a temporary NUL-terminated buffer for the call's duration.
 
-**`t.pointer`** — raw address as `bigint`, or `null` for a null pointer.
+**`t.pointer`** represents a native pointer. Pass returned pointers back to the same runtime.
 
-**`t.buffer`** — pass any `TypedArray` or `DataView`; unffi hands C the backing pointer directly, no copy.
+**`t.buffer`** passes the backing memory of a typed array or DataView directly to C.
 
 The view tokens constrain arguments at compile time. They do no conversion or bounds checking. Include a final zero code unit for a NUL-terminated UTF-16 string.
 
@@ -86,7 +86,7 @@ const math = defineSchema({
   sqrt: { args: [t.f64], returns: t.f64 },
 })
 const subset = pickSymbols(math, 'sum')
-type SumArgs = InferArgs<typeof subset.sum>     // [Int32Array, bigint]
+type SumArgs = InferArgs<typeof subset.sum> // [Int32Array, bigint]
 type SumResult = InferResult<typeof subset.sum> // bigint
 ```
 
@@ -103,9 +103,9 @@ type Sym = SymbolDef
 
 `async: true` makes the bound function return a `Promise`. Bun and native Node calls may still block the calling thread. Deno and Koffi can offload calls.
 
-## Function pointers — `t.fn`
+## Function pointers with `t.fn`
 
-`t.fn(argTypes, returnType)` describes a C function pointer. Pass a plain JS function at the call site — unffi wraps it automatically.
+`t.fn(argTypes, returnType)` describes a C function pointer. Pass a plain JS function at the call site. UnFFI wraps it automatically.
 
 ```ts twoslash
 import { dlopen, t } from 'unffi'
@@ -123,7 +123,7 @@ lib.symbols.sort(new BigInt64Array(4), 4, (a, b) => {
 })
 ```
 
-The comparator's `a` and `b` are typed as `bigint` because they correspond to `t.i64` — JS matches C exactly.
+The comparator's `a` and `b` are typed as `bigint` because they correspond to `t.i64`.
 
 ## Async symbols
 
@@ -132,7 +132,7 @@ import { dlopen, t } from 'unffi'
 
 const lib = await dlopen('./codec.dylib', {
   compress: { args: [t.buffer, t.i32], returns: t.i32, async: true },
-  fast:     { args: [t.i32, t.i32],    returns: t.i32 },
+  fast: { args: [t.i32, t.i32], returns: t.i32 },
 })
 
 const promise = lib.symbols.compress(new Uint8Array(0), 0)
@@ -142,7 +142,7 @@ const value = lib.symbols.fast(1, 2)
 //    ^?
 ```
 
-`compress` is async (thread-pool call). `fast` is synchronous.
+`compress` returns a promise. `fast` is synchronous.
 
 ## Generated schemas
 
@@ -165,21 +165,21 @@ See [System libraries](/docs/system-libraries) for shipped modules and [Binding 
 
 <Tab value="Bun">
 
-| Type | TypeScript | Notes |
-|---|---|---|
-| `t.bun.i64_fast` | `number \| bigint` | Skip BigInt alloc when value ≤ 2^53. Loses precision above it. |
-| `t.bun.u64_fast` | `number \| bigint` | Same, unsigned. |
-| `t.bun.napi_env` | opaque | Node-API environment pointer. |
-| `t.bun.napi_value` | opaque | Node-API value pointer. |
+| Type               | TypeScript         | Notes                                           |
+| ------------------ | ------------------ | ----------------------------------------------- |
+| `t.bun.i64_fast`   | `number \| bigint` | Returns a number when safe, otherwise a bigint. |
+| `t.bun.u64_fast`   | `number \| bigint` | Same, unsigned.                                 |
+| `t.bun.napi_env`   | opaque             | Node-API environment pointer.                   |
+| `t.bun.napi_value` | opaque             | Node-API value pointer.                         |
 
 </Tab>
 
 <Tab value="Deno">
 
-| Type | TypeScript | Notes |
-|---|---|---|
-| `t.deno.usize` | `bigint` | `size_t` — pointer-sized unsigned. |
-| `t.deno.isize` | `bigint` | `ssize_t` — pointer-sized signed. |
+| Type                    | TypeScript   | Notes                                   |
+| ----------------------- | ------------ | --------------------------------------- |
+| `t.deno.usize`          | `bigint`     | `size_t`, pointer-sized unsigned.       |
+| `t.deno.isize`          | `bigint`     | `ssize_t`, pointer-sized signed.        |
 | `t.deno.struct(fields)` | `Uint8Array` | Struct by value. Pass `CType[]` tokens. |
 
 Helpers:
@@ -194,16 +194,16 @@ t.deno.readArrayBuffer(ptr, len, offset?)  // read raw bytes
 
 <Tab value="Node (koffi)">
 
-| Type | TypeScript | Notes |
-|---|---|---|
-| `t.koffi.struct(def)` / `(name, def)` | object | C struct. |
-| `t.koffi.array(ref, len)` | array | Fixed-length array. |
-| `t.koffi.pointer(ref)` | pointer | Typed pointer. |
-| `t.koffi.out(ref)` | `[T]` | Output param — writes to index 0. Pointer wrapping is internal. |
-| `t.koffi.inout(ref)` | `[T]` | Read/write param. |
-| `t.koffi.opaque(name?)` | opaque | Foreign handle. |
-| `t.koffi.str16` | `string` | UTF-16 wide string (Windows APIs). |
-| `t.koffi.uintptr` / `intptr` | `bigint` | Pointer-sized integers. |
+| Type                                  | TypeScript | Notes                                                          |
+| ------------------------------------- | ---------- | -------------------------------------------------------------- |
+| `t.koffi.struct(def)` / `(name, def)` | object     | C struct.                                                      |
+| `t.koffi.array(ref, len)`             | array      | Fixed-length array.                                            |
+| `t.koffi.pointer(ref)`                | pointer    | Typed pointer.                                                 |
+| `t.koffi.out(ref)`                    | `[T]`      | Output param, writes to index 0. Pointer wrapping is internal. |
+| `t.koffi.inout(ref)`                  | `[T]`      | Read/write param.                                              |
+| `t.koffi.opaque(name?)`               | opaque     | Foreign handle.                                                |
+| `t.koffi.str16`                       | `string`   | UTF-16 wide string (Windows APIs).                             |
+| `t.koffi.uintptr` / `intptr`          | `bigint`   | Pointer-sized integers.                                        |
 
 Utilities: `t.koffi.encode`, `t.koffi.decode`, `t.koffi.free`, `t.koffi.alias`, `t.koffi.raw`.
 
@@ -212,5 +212,6 @@ Utilities: `t.koffi.encode`, `t.koffi.decode`, `t.koffi.free`, `t.koffi.alias`, 
 </Tabs>
 
 <Callout>
-Using a runtime-specific type on the wrong runtime throws at `dlopen` time with a clear message pointing to the right namespace.
+  Using a runtime-specific type on the wrong runtime throws at `dlopen` time with a clear message pointing to
+  the right namespace.
 </Callout>

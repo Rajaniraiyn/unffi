@@ -45,7 +45,8 @@ lib.symbols.Add(3, 4) // 7
 ```
 
 <Callout type="warn">
-The `Greet` function above returns a `*C.char` allocated by Go's runtime. You must call `C.free` on it after use to avoid a memory leak. For simpler string passing, use a caller-provided buffer instead.
+  The `Greet` function above returns a `*C.char` allocated by Go's runtime. You must call `C.free` on it after
+  use to avoid a memory leak. For simpler string passing, use a caller-provided buffer instead.
 </Callout>
 
 ## Safer string pattern

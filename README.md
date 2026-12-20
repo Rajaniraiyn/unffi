@@ -44,16 +44,16 @@ lib.symbols.on_greet((msg) => console.log(msg), 'unffi')
 
 ## Runtimes
 
-| Runtime | FFI backend | Notes |
-|---------|-------------|-------|
-| Bun | `bun:ffi` | Direct calls for simple signatures |
-| Deno | `Deno.dlopen` | `usize`/`isize` platform types |
-| Browsers and workers | `unffi/wasm` | Bind fixed-width scalar exports from a WebAssembly instance |
-| Node.js | Experimental `node:ffi` (26.3+) or Koffi | Koffi is an optional dependency |
+| Runtime              | FFI backend                              | Notes                                                       |
+| -------------------- | ---------------------------------------- | ----------------------------------------------------------- |
+| Bun                  | `bun:ffi`                                | Direct calls for simple signatures                          |
+| Deno                 | `Deno.dlopen`                            | `usize`/`isize` platform types                              |
+| Browsers and workers | `unffi/wasm`                             | Bind fixed-width scalar exports from a WebAssembly instance |
+| Node.js              | Experimental `node:ffi` (26.3+) or Koffi | Koffi is an optional dependency                             |
 
 ## How it works
 
-`unffi` ships separate adapter modules for each runtime and uses `package.json` export conditions (`"bun"`, `"deno"`, `"node"`) so the runtime loads the right adapter with no branching in your code. Each adapter translates the shared `t.xxx` type tokens into whatever representation that runtime expects — `bun:ffi` type strings, `Deno.NativeType`, or koffi signatures. On Node 26.3 and later, unffi prefers [experimental native FFI](https://nodejs.org/api/ffi.html) when available. It loads Koffi on demand if native FFI is unavailable or the schema uses `t.koffi` types.
+Package export conditions select the Bun, Deno or Node adapter. On Node 26.3 and later, unffi prefers [experimental native FFI](https://nodejs.org/api/ffi.html) when available. It loads Koffi on demand if native FFI is unavailable or the schema uses `t.koffi` types.
 
 Reuse the same callback function and `t.fn` token to share a native registration within a library. Registrations stay alive until `close()`. Stop native callers and await pending calls before closing the library.
 
@@ -81,9 +81,9 @@ TypeScript (5.2 through 7) and Node declarations (18, 20, 22, 24 or 26) are opti
 
 Import `t` from `unffi` for runtime extensions. The `unffi/types` entry provides the shared core.
 
-- `t.bun.i64_fast` — i64 as `number` instead of `bigint` when Bun can fit it safely
-- `t.deno.usize` / `t.deno.isize` — pointer-width integers on the current platform
-- `t.koffi.struct(layout)` — define a C struct layout for koffi on Node.js
+- `t.bun.i64_fast` returns an i64 as `number` instead of `bigint` when Bun can fit it safely
+- `t.deno.usize` / `t.deno.isize` represent pointer-width integers on the current platform
+- `t.koffi.struct(layout)` defines a Koffi struct on Node.js
 
 ## System library helpers
 
@@ -123,11 +123,13 @@ import { vite as unffi } from 'unffi/unplugin'
 export default {
   plugins: [
     unffi({
-      entries: [{
-        name: 'math',
-        header: './native/math.h',
-        libraryNames: ['./native/libmath'],
-      }],
+      entries: [
+        {
+          name: 'math',
+          header: './native/math.h',
+          libraryNames: ['./native/libmath'],
+        },
+      ],
     }),
   ],
 }

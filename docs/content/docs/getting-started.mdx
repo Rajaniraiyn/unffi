@@ -3,7 +3,7 @@ title: Getting started
 description: Call any native library with a C ABI from JavaScript in a few lines.
 ---
 
-unffi works with any shared library that exports a C ABI — C, Rust, Go, Zig, C++, and more. One schema, one import, runs on Bun, Deno, and Node.
+This example compiles a C library and calls it from TypeScript. You can use the same approach for Rust, Go or Zig libraries with a C ABI.
 
 <Steps>
 
@@ -13,39 +13,17 @@ unffi works with any shared library that exports a C ABI — C, Rust, Go, Zig, C
 
 <Tabs items={['bun', 'pnpm', 'npm', 'yarn']}>
 
-<Tab value="bun">
-```sh
-bun add unffi
-```
-</Tab>
+<Tab value="bun">```sh bun add unffi ```</Tab>
 
-<Tab value="pnpm">
-```sh
-pnpm add unffi
-```
-</Tab>
+<Tab value="pnpm">```sh pnpm add unffi ```</Tab>
 
-<Tab value="npm">
-```sh
-npm install unffi
-```
-</Tab>
+<Tab value="npm">```sh npm install unffi ```</Tab>
 
-<Tab value="yarn">
-```sh
-yarn add unffi
-```
-</Tab>
+<Tab value="yarn">```sh yarn add unffi ```</Tab>
 
 </Tabs>
 
-On Node.js, also install `koffi`:
-
-```sh
-npm install koffi
-```
-
-Bun and Deno ship FFI natively.
+Bun and Deno include native FFI. Node 26.3 and later can use experimental native FFI. Earlier Node versions use the optional Koffi dependency. If you skipped optional packages, install it with `npm install koffi`.
 
 </Step>
 
@@ -57,7 +35,7 @@ You need a `.dylib` (macOS), `.so` (Linux), or `.dll` (Windows). Any language th
 
 ```c title="math.c"
 int add(int a, int b) { return a + b; }
-const char* greet(const char* name);
+const char* greeting(void) { return "Hello"; }
 ```
 
 ```sh
@@ -73,24 +51,24 @@ See [Tutorials](/docs/tutorials/rust) for Rust and Go examples.
 
 ### Open it
 
-Hover any identifier to see what TypeScript inferred from the schema — no annotations, no codegen.
+Hover over the variables to inspect the inferred types.
 
 ```ts twoslash title="main.ts"
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./math.dylib', {
-  add:   { args: [t.i32, t.i32], returns: t.i32 },
-  greet: { args: [t.cstring],    returns: t.cstring },
+await using lib = await dlopen('./math', {
+  add: { args: [t.i32, t.i32], returns: t.i32 },
+  greeting: { args: [], returns: t.cstring },
 })
 
 const sum = lib.symbols.add(2, 3)
 //    ^?
 
-const hello = lib.symbols.greet('world')
+const hello = lib.symbols.greeting()
 //    ^?
 ```
 
-`lib.symbols` is fully typed from your schema — argument and return types are inferred, no casts needed.
+The return types are `number` for `add` and `string` for `greeting`.
 
 </Step>
 
@@ -114,7 +92,7 @@ These modules use the same schema inference and `await using` lifecycle as manua
 
 ```ts
 {
-  await using lib = await dlopen('./math.dylib', {
+  await using lib = await dlopen('./math', {
     add: { args: [t.i32, t.i32], returns: t.i32 },
   })
   lib.symbols.add(1, 2)
@@ -124,7 +102,7 @@ These modules use the same schema inference and `await using` lifecycle as manua
 Manual lifecycle:
 
 ```ts
-const lib = await dlopen('./math.dylib', {
+const lib = await dlopen('./math', {
   add: { args: [t.i32, t.i32], returns: t.i32 },
 })
 try {
@@ -138,7 +116,7 @@ try {
 
 ## Passing callbacks
 
-Put `t.fn([...argTypes], returnType)` in the schema where a function pointer argument is expected. Pass a plain JS function at the call site — unffi wraps it automatically.
+Put `t.fn([...argTypes], returnType)` in the schema where a function pointer argument is expected. Pass a plain JS function at the call site. UnFFI wraps it automatically.
 
 ```ts twoslash
 import { dlopen, t } from 'unffi'
@@ -157,15 +135,16 @@ lib.symbols.sort(items, items.length, (a, b) => {
 })
 ```
 
-The comparator's `a` and `b` are typed as `bigint` because they correspond to `t.i64` — JS matches C exactly, end to end.
+The comparator's `a` and `b` are typed as `bigint` because they correspond to `t.i64`.
 
 <Callout type="warn">
-The callback must stay alive for as long as native code might invoke it. Closing the library while a callback is in use is undefined behaviour.
+  The callback must stay alive for as long as native code might invoke it. Closing the library while a
+  callback is in use is undefined behaviour.
 </Callout>
 
-## Async / nonblocking calls
+## Async calls
 
-Mark a symbol `async: true` to run it off the JS thread. The bound function returns a `Promise`.
+Set `async: true` for a promise result. Whether the call leaves the JS thread [depends on the backend](/docs/guides/async).
 
 ```ts twoslash
 import { dlopen, t } from 'unffi'
@@ -181,7 +160,7 @@ const outLen = await lib.symbols.compress(inputBuf, inputBuf.byteLength)
 
 ## Zero-copy buffers
 
-Use `t.buffer` for `TypedArray` arguments — unffi passes the backing memory pointer directly, no copy.
+Use `t.buffer` for `TypedArray` arguments. UnFFI passes the backing memory pointer directly, no copy.
 
 ```ts twoslash
 import { dlopen, t } from 'unffi'

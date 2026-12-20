@@ -35,17 +35,17 @@ cargo build --release
 import { dlopen, t } from 'unffi'
 
 await using lib = await dlopen('./target/release/libmath', {
-  add:       { args: [t.i32, t.i32], returns: t.i32 },
-  factorial: { args: [t.u64],        returns: t.u64 },
+  add: { args: [t.i32, t.i32], returns: t.i32 },
+  factorial: { args: [t.u64], returns: t.u64 },
 })
 
-lib.symbols.add(3, 4)          // 7
-lib.symbols.factorial(10n)     // 3628800n
+lib.symbols.add(3, 4) // 7
+lib.symbols.factorial(10n) // 3628800n
 ```
 
 ## Strings
 
-Returning a `String` from Rust across FFI requires care — the caller owns the memory. A common pattern is to write into a caller-provided buffer:
+Agree on which side allocates and frees string storage. A common pattern is to write into a caller-provided buffer:
 
 ```rust title="src/lib.rs"
 use std::ffi::{CStr, CString};
@@ -90,11 +90,11 @@ pub extern "C" fn distance(p: Point) -> f64 {
 }
 ```
 
-<Tabs items={['Bun / Deno', 'Node']}>
+<Tabs items={['Deno', 'Node']}>
 
-<Tab value="Bun / Deno">
+<Tab value="Deno">
 
-On Bun/Deno, pass structs as a `Uint8Array` matching the layout:
+On Deno, declare the by-value argument with `t.deno.struct([t.f64, t.f64])`. For Bun, expose a Rust function accepting a pointer or two scalar arguments.
 
 ```ts
 const buf = new Uint8Array(16)
@@ -102,7 +102,7 @@ const view = new DataView(buf.buffer)
 view.setFloat64(0, 3.0, true)
 view.setFloat64(8, 4.0, true)
 
-lib.symbols.distance(buf)  // 5.0 (Deno: use t.deno.struct)
+lib.symbols.distance(buf) // 5.0 (Deno: use t.deno.struct)
 ```
 
 </Tab>
@@ -112,13 +112,13 @@ lib.symbols.distance(buf)  // 5.0 (Deno: use t.deno.struct)
 ```ts
 import { dlopen, t } from 'unffi'
 
-const Point = t.koffi.struct({ x: t.f64, y: t.f64 })
+const Point = t.koffi.struct<{ x: number; y: number }>({ x: 'double', y: 'double' })
 
 await using lib = await dlopen('./target/release/libgeom', {
   distance: { args: [Point], returns: t.f64 },
 })
 
-lib.symbols.distance({ x: 3.0, y: 4.0 })  // 5.0
+lib.symbols.distance({ x: 3.0, y: 4.0 }) // 5.0
 ```
 
 </Tab>

@@ -34,11 +34,7 @@ if (process.platform !== 'darwin') process.exit(0)
 await using security = await openSecurity()
 
 const bytes = new Uint8Array(32)
-const status = security.symbols.SecRandomCopyBytes(
-  null,
-  BigInt(bytes.byteLength),
-  bytes,
-)
+const status = security.symbols.SecRandomCopyBytes(null, BigInt(bytes.byteLength), bytes)
 if (status !== 0) throw new Error(`SecRandomCopyBytes failed: ${status}`)
 ```
 
@@ -68,10 +64,7 @@ console.log({
 `SystemConfiguration` includes APIs for proxy and network configuration. The current exported symbol returns a CoreFoundation object pointer, so the safe example stops at metadata.
 
 ```ts
-import {
-  systemConfigurationLibraryPaths,
-  systemConfigurationSchema,
-} from 'unffi/macos/SystemConfiguration'
+import { systemConfigurationLibraryPaths, systemConfigurationSchema } from 'unffi/macos/SystemConfiguration'
 
 console.log({
   library: systemConfigurationLibraryPaths.candidates[0],
@@ -80,5 +73,6 @@ console.log({
 ```
 
 <Callout type="warn">
-`SCDynamicStoreCopyProxies` returns an owned CoreFoundation object. Do not treat the pointer as a JS object until you have a wrapper that reads and releases it correctly.
+  `SCDynamicStoreCopyProxies` returns an owned CoreFoundation object. Do not treat the pointer as a JS object
+  until you have a wrapper that reads and releases it correctly.
 </Callout>
