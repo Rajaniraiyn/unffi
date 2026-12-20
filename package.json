@@ -168,7 +168,7 @@
     }
   },
   "engines": {
-    "bun": ">=1.0.0",
+    "bun": ">=1.5.0",
     "node": "^18.18.0 || >=20.4.0"
   },
   "funding": "https://github.com/sponsors/Rajaniraiyn",

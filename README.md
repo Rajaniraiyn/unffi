@@ -44,7 +44,7 @@ lib.symbols.on_greet((msg) => console.log(msg), 'unffi')
 
 | Runtime              | FFI backend                              | Notes                                                       |
 | -------------------- | ---------------------------------------- | ----------------------------------------------------------- |
-| Bun                  | `bun:ffi`                                | Direct calls for simple signatures                          |
+| Bun 1.5+             | `bun:ffi`                                | Native scalar, buffer and UTF-8 calls                       |
 | Deno                 | `Deno.dlopen`                            | `usize`/`isize` platform types                              |
 | Browsers and workers | `unffi/wasm`                             | Bind fixed-width scalar exports from a WebAssembly instance |
 | Node.js              | Experimental `node:ffi` (26.3+) or Koffi | Koffi is an optional dependency                             |

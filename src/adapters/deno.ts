@@ -170,11 +170,12 @@ export async function dlopen<const S extends SymbolsSchema>(
     throw e
   }
 
-  const callbacks = new CallbackRegistry<Deno.UnsafeCallback>()
-  const wrappedSymbols: Record<string, (...args: unknown[]) => unknown> = {}
+  let callbacks: CallbackRegistry<Deno.UnsafeCallback> | undefined
+  const native = lib.symbols as Record<string, (...args: unknown[]) => unknown>
+  let symbols: typeof native | undefined
 
   for (const [name, def] of entries) {
-    const rawFn = (lib.symbols as Record<string, (...a: unknown[]) => unknown>)[name]
+    const rawFn = native[name]
 
     if (!rawFn) throw new Error(`[unffi/deno] Symbol "${name}" not found in ${resolvedPath}`)
 
@@ -183,12 +184,12 @@ export async function dlopen<const S extends SymbolsSchema>(
     const returnsCstring = def.returns.kind === 'cstring'
 
     if (cstringInIdx.length === 0 && callbackIdx.length === 0 && !returnsCstring) {
-      wrappedSymbols[name] = rawFn
       continue
     }
 
-    wrappedSymbols[name] = (...args: unknown[]) => {
-      const wrapped = args
+    symbols ??= { ...native }
+    if (callbackIdx.length) callbacks ??= new CallbackRegistry<Deno.UnsafeCallback>()
+    symbols[name] = (...wrapped: unknown[]) => {
       let keepAlive: Uint8Array[] | undefined
 
       for (const i of cstringInIdx) {
@@ -205,7 +206,7 @@ export async function dlopen<const S extends SymbolsSchema>(
       for (const i of callbackIdx) {
         const cb = def.args[i] as CCallback<readonly CType<unknown>[], CType<unknown>>
         const userFn = wrapped[i] as (...a: unknown[]) => unknown
-        const cache = callbacks.forType(cb)
+        const cache = callbacks!.forType(cb)
         const existing = cache.get(userFn)
         if (existing !== undefined) {
           wrapped[i] = existing.pointer
@@ -261,9 +262,9 @@ export async function dlopen<const S extends SymbolsSchema>(
     }
   }
 
-  return library<S>(wrappedSymbols, () => {
+  return library<S>(symbols ?? native, () => {
     try {
-      callbacks.close((cb) => cb.close())
+      callbacks?.close((cb) => cb.close())
     } finally {
       lib.close()
     }

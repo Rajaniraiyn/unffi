@@ -2,8 +2,9 @@ import { performance } from 'node:perf_hooks'
 import { resolve } from 'node:path'
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen(resolve('.fixtures/math'), {
+await using lib = await dlopen(resolve('.fixtures/math'), {
   add_i32: { args: [t.i32, t.i32], returns: t.i32 },
+  sum_i32: { args: [t.view(), t.i32], returns: t.i32 },
   greet: { args: [t.cstring], returns: t.cstring },
   apply: { args: [t.fn([t.i32], t.i32), t.i32], returns: t.i32 },
 })
@@ -18,11 +19,9 @@ function measure(name, call) {
   samples.sort((a, b) => a - b)
   console.log(name, samples[3].toFixed(1), 'ns/call', { checksum })
 }
-try {
-  const increment = (x) => x + 1
-  measure('integer', (i) => lib.symbols.add_i32(i, 1))
-  measure('UTF-8', () => lib.symbols.greet('héllo').length)
-  measure('callback', (i) => lib.symbols.apply(increment, i))
-} finally {
-  lib.close()
-}
+const data = new Int32Array([99, 1, 2, 3]).subarray(1)
+measure('buffer view', () => lib.symbols.sum_i32(data, data.length))
+const increment = (x) => x + 1
+measure('integer', (i) => lib.symbols.add_i32(i, 1))
+measure('UTF-8', () => lib.symbols.greet('héllo').length)
+measure('callback', (i) => lib.symbols.apply(increment, i))

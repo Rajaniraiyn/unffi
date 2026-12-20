@@ -32,6 +32,11 @@ test('async disposal rejects on cleanup failure and does not release twice', asy
   expect(count).toBe(1)
 })
 
+test('view constraints reuse a buffer descriptor', () => {
+  expect(t.buffer).toBe(t.view<Float64Array>())
+  expect(t.buffer).toBe(t.view<Int32Array>())
+})
+
 test('a failed callback release does not strand the other registrations', () => {
   const registry = new CallbackRegistry<number>()
   const entries = registry.forType(t.fn([], t.void))

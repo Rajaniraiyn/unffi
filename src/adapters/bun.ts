@@ -1,5 +1,5 @@
 import { library } from '../library.js'
-import { CallbackRegistry, indicesOf, noArguments } from './callbacks.js'
+import { CallbackRegistry, indicesOf } from './callbacks.js'
 import { dlopen as bunDlopen, FFIType, JSCallback, CString, type Pointer } from 'bun:ffi'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
 import type { CCallback, CType, CTypeKind, CoreT } from '../types.js'
@@ -30,10 +30,6 @@ export interface BunT extends CoreT {
     readonly napi_value: CType<unknown>
   }
 }
-
-// Bun 1.5 handles UTF-8 input and returns primitive strings directly.
-const [major = 0, minor = 0] = Bun.version.split('.').map(Number)
-const nativeStrings = major > 1 || (major === 1 && minor >= 5)
 
 const coreFFITypes: Record<CTypeKind, FFIType> = {
   void: FFIType.void,
@@ -80,46 +76,39 @@ export const t: BunT = Object.assign({}, coreT, { bun: bunExtensions })
 
 export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): InferLibrary<S> {
   const resolvedPath = resolveLibraryPathSync(path)
-  const bunSymbols: Record<string, { args: FFIType[]; returns: FFIType; nonblocking?: boolean }> = {}
+  const bunSymbols: Record<string, { args: FFIType[]; returns: FFIType }> = {}
 
   const entries = Object.entries(schema)
   for (const [name, def] of entries) {
     bunSymbols[name] = {
       args: def.args.map((a: CType<unknown>) => getFFIType(a.kind)),
       returns: getFFIType(def.returns.kind),
-      ...(def.async && { nonblocking: true }),
     }
   }
 
   const lib = bunDlopen(resolvedPath, bunSymbols)
-  const callbacks = new CallbackRegistry<JSCallback>()
+  let callbacks: CallbackRegistry<JSCallback> | undefined
 
-  const symbols: Record<string, (...args: unknown[]) => unknown> = {}
+  const native = lib.symbols as Record<string, (...args: unknown[]) => unknown>
+  let symbols: typeof native | undefined
 
   for (const [name, def] of entries) {
-    const rawFn = (lib.symbols as Record<string, (...a: unknown[]) => unknown>)[name]!
+    const rawFn = native[name]!
 
-    const cstringInIdx = nativeStrings ? noArguments : indicesOf(def.args, 'cstring')
     const callbackIdx = indicesOf(def.args, 'function')
-    const returnsCstring = !nativeStrings && def.returns.kind === 'cstring'
-
-    if (cstringInIdx.length === 0 && callbackIdx.length === 0 && !returnsCstring) {
-      symbols[name] = def.async ? async (...args: unknown[]) => rawFn(...args) : rawFn
+    if (!callbackIdx.length && !def.async) continue
+    symbols ??= { ...native }
+    if (!callbackIdx.length) {
+      symbols[name] = async (...args: unknown[]) => rawFn(...args)
       continue
     }
 
-    const invoke = (...args: unknown[]) => {
-      const wrapped = args
-
-      for (const i of cstringInIdx) {
-        const v = wrapped[i]
-        if (typeof v === 'string') wrapped[i] = Buffer.from(v + '\0')
-      }
-
+    const registry = (callbacks ??= new CallbackRegistry<JSCallback>())
+    const invoke = (...wrapped: unknown[]) => {
       for (const i of callbackIdx) {
         const cb = def.args[i] as CCallback<readonly CType<unknown>[], CType<unknown>>
         const userFn = wrapped[i] as (...a: unknown[]) => unknown
-        const cache = callbacks.forType(cb)
+        const cache = registry.forType(cb)
         const existing = cache.get(userFn)
         if (existing !== undefined) {
           wrapped[i] = existing.ptr
@@ -151,22 +140,14 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
         wrapped[i] = jsCb.ptr
       }
 
-      const result = rawFn(...wrapped)
-
-      if (returnsCstring) {
-        if (result instanceof Promise) {
-          return result.then((r) => (r instanceof String ? r.toString() : r))
-        }
-        if (result instanceof String) return result.toString()
-      }
-      return result
+      return rawFn(...wrapped)
     }
     symbols[name] = def.async ? async (...args: unknown[]) => invoke(...args) : invoke
   }
 
-  return library<S>(symbols, () => {
+  return library<S>(symbols ?? native, () => {
     try {
-      callbacks.close((cb) => cb.close())
+      callbacks?.close((cb) => cb.close())
     } finally {
       lib.close()
     }

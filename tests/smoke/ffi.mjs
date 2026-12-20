@@ -2,6 +2,22 @@ import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 const { dlopen, t } = await import(globalThis.Deno ? '../../dist/adapters/deno.js' : 'unffi')
 
+// Exercise the native table without any async, string or callback adapters.
+const direct = await dlopen(resolve('.fixtures/math'), {
+  add_i32: { args: [t.i32, t.i32], returns: t.i32 },
+  sum_i32: { args: [t.buffer, t.i32], returns: t.i32 },
+})
+try {
+  const { add_i32, sum_i32 } = direct.symbols
+  const values = new Int32Array([0, 20, 22]).subarray(1)
+  assert.equal(sum_i32(values, 2), add_i32(20, 22))
+  values[0]++
+  assert.equal(sum_i32(values, 2), 43)
+  assert.equal('close' in direct, false)
+} finally {
+  direct[Symbol.dispose]()
+}
+
 const lib = await dlopen(resolve('.fixtures/math'), {
   add_i32: { args: [t.i32, t.i32], returns: t.i32 },
   add_i64: { args: [t.i64, t.i64], returns: t.i64 },
