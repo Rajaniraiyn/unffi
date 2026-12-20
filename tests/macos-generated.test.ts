@@ -17,6 +17,7 @@ describe('macOS generated library modules', () => {
   run('imports CoreFoundation subpath and calls stable symbols', async () => {
     await using cf = await openCoreFoundation()
     expect(Number.isFinite(cf.symbols.CFAbsoluteTimeGetCurrent())).toBe(true)
+    expect(cf.symbols.CFArrayGetTypeID()).not.toBe(cf.symbols.CFDataGetTypeID())
     expect(cf.symbols.CFStringGetTypeID()).toBeGreaterThan(0n)
   })
 

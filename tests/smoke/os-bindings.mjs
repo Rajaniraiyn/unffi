@@ -101,9 +101,16 @@ if (target === 'windows') {
 
   const {
     openKernel32,
+    openWinmm,
     windowsLibraryPaths,
   } = await import('../../dist/windows.js')
 
+  const winmm = await openWinmm()
+  try {
+    assert.ok(winmm.symbols.timeGetTime() >= 0)
+  } finally {
+    winmm.close()
+  }
   const kernel32 = await openKernel32()
   try {
     if (typeof process.pid === 'number') {
@@ -112,6 +119,10 @@ if (target === 'windows') {
     assert.ok(kernel32.symbols.GetCurrentThreadId() > 0)
     assert.ok(kernel32.symbols.GetTickCount64() > 0n)
     assert.equal(kernel32.symbols.lstrlenA('hello'), 5)
+    assert.equal(kernel32.symbols.lstrlenW(new Uint16Array([0x03a9, 0])), 1)
+    const frequency = new BigInt64Array(1)
+    assert.ok(kernel32.symbols.QueryPerformanceFrequency(frequency))
+    assert.ok(frequency[0] > 0n)
   } finally {
     await kernel32[Symbol.asyncDispose]()
   }
@@ -130,7 +141,6 @@ if (target === 'windows') {
   }
 }
 
-console.log(`OK ${target}`)
 
 function restoreEnv(name, value) {
   if (value === undefined) {
@@ -139,3 +149,36 @@ function restoreEnv(name, value) {
     process.env[name] = value
   }
 }
+
+if (target === 'linux' || target === 'macos') {
+  const platform = await import(`../../dist/${target}.js`)
+  const zlib = await platform.openZlib()
+  try {
+    const z = zlib.symbols
+    const bytes = new TextEncoder().encode('123456789')
+    assert.equal(z.crc32(0n, bytes, bytes.length), 0xcbf43926n)
+    const inputSize = BigInt(bytes.length)
+    const size = new BigUint64Array([z.compressBound(inputSize)])
+    const compressed = new Uint8Array(Number(size[0]))
+    assert.equal(z.compress2(compressed, size, bytes, inputSize, 6), 0)
+    const output = new Uint8Array(bytes.length)
+    const outputSize = new BigUint64Array([inputSize])
+    assert.equal(z.uncompress(output, outputSize, compressed, size[0]), 0)
+    assert.equal(outputSize[0], inputSize)
+    assert.deepEqual(output, bytes)
+  } finally {
+    zlib.close()
+  }
+
+  const sqlite = await platform.openSQLite3()
+  try {
+    assert.match(sqlite.symbols.sqlite3_libversion(), /^3\./)
+    assert.equal(sqlite.symbols.sqlite3_complete('SELECT 1;'), 1)
+    assert.equal(sqlite.symbols.sqlite3_complete('SELECT'), 0)
+    assert.equal(sqlite.symbols.sqlite3_stricmp('Foo', 'foo'), 0)
+    assert.equal(typeof sqlite.symbols.sqlite3_memory_used(), 'bigint')
+  } finally {
+    sqlite.close()
+  }
+}
+console.log(`OK ${target}`)

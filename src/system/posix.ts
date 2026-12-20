@@ -1,0 +1,30 @@
+import type { SymbolsSchema } from '../define.js'
+import { t } from '../types.js'
+
+export const posixSchema = {
+  getpid: { args: [], returns: t.i32 },
+  getppid: { args: [], returns: t.i32 },
+  getpgrp: { args: [], returns: t.i32 },
+  getpagesize: { args: [], returns: t.i32 },
+  getuid: { args: [], returns: t.u32 },
+  geteuid: { args: [], returns: t.u32 },
+  getgid: { args: [], returns: t.u32 },
+  getegid: { args: [], returns: t.u32 },
+  isatty: { args: [t.i32], returns: t.i32 },
+  abs: { args: [t.i32], returns: t.i32 },
+  tolower: { args: [t.i32], returns: t.i32 },
+  toupper: { args: [t.i32], returns: t.i32 },
+  strlen: { args: [t.cstring], returns: t.usize },
+  strcmp: { args: [t.cstring, t.cstring], returns: t.i32 },
+  strcasecmp: { args: [t.cstring, t.cstring], returns: t.i32 },
+  strncmp: { args: [t.cstring, t.cstring, t.usize], returns: t.i32 },
+  strncasecmp: { args: [t.cstring, t.cstring, t.usize], returns: t.i32 },
+  strspn: { args: [t.cstring, t.cstring], returns: t.usize },
+  strcspn: { args: [t.cstring, t.cstring], returns: t.usize },
+  strnlen: { args: [t.cstring, t.usize], returns: t.usize },
+  atoi: { args: [t.cstring], returns: t.i32 },
+  atof: { args: [t.cstring], returns: t.f64 },
+  atoll: { args: [t.cstring], returns: t.i64 },
+  memcmp: { args: [t.bytes, t.bytes, t.usize], returns: t.i32 },
+  gethostname: { args: [t.bytes, t.usize], returns: t.i32 },
+} as const satisfies SymbolsSchema

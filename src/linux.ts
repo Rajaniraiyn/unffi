@@ -1,8 +1,9 @@
+import { libmSchema } from './linux/libm.js'
+import { libcSchema } from './linux/libc.js'
 import { statSync } from 'node:fs'
-import type { InferLibrary, SymbolsSchema } from './define.js'
+import type { InferLibrary } from './define.js'
 import { dlopen } from './index.js'
 import { resolveLibraryPathSync } from './paths.js'
-import { t } from './types.js'
 
 interface LinuxLibraryPathSet {
   readonly env: string
@@ -27,16 +28,9 @@ export const linuxLibraryPaths = {
   libm: linuxPathSet('UNFFI_LIBM_PATH', 'libm.so.6'),
 } as const
 
-export const linuxLibcSchema = {
-  getpid: { args: [], returns: t.i32 },
-  strlen: { args: [t.cstring], returns: t.u64 },
-  strcmp: { args: [t.cstring, t.cstring], returns: t.i32 },
-} as const satisfies SymbolsSchema
+export const linuxLibcSchema = libcSchema
 
-export const linuxLibmSchema = {
-  cos:  { args: [t.f64], returns: t.f64 },
-  sqrt: { args: [t.f64], returns: t.f64 },
-} as const satisfies SymbolsSchema
+export const linuxLibmSchema = libmSchema
 
 export async function openLibc(pathOverride?: string): Promise<InferLibrary<typeof linuxLibcSchema>> {
   return dlopen(resolveLinuxLibraryPath(linuxLibraryPaths.libc, pathOverride), linuxLibcSchema)
@@ -97,3 +91,9 @@ function isDirectorySearchValue(value: string): boolean {
     return false
   }
 }
+
+export * from './linux/zlib.js'
+export * from './linux/sqlite3.js'
+export * from './linux/libdl.js'
+export * from './linux/pthread.js'
+export * from './linux/unistd.js'

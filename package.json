@@ -97,6 +97,26 @@
       "types": "./dist/windows/user32.d.ts",
       "default": "./dist/windows/user32.js"
     },
+    "./linux/zlib": {
+      "types": "./dist/linux/zlib.d.ts",
+      "default": "./dist/linux/zlib.js"
+    },
+    "./linux/sqlite3": {
+      "types": "./dist/linux/sqlite3.d.ts",
+      "default": "./dist/linux/sqlite3.js"
+    },
+    "./macos/zlib": {
+      "types": "./dist/macos/zlib.d.ts",
+      "default": "./dist/macos/zlib.js"
+    },
+    "./macos/sqlite3": {
+      "types": "./dist/macos/sqlite3.d.ts",
+      "default": "./dist/macos/sqlite3.js"
+    },
+    "./windows/winmm": {
+      "types": "./dist/windows/winmm.d.ts",
+      "default": "./dist/windows/winmm.js"
+    },
     "./unplugin": {
       "types": "./dist/unplugin.d.ts",
       "default": "./dist/unplugin.js"

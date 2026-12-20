@@ -1,7 +1,8 @@
-import type { InferLibrary, SymbolsSchema } from './define.js'
+import { libSystemSchema } from './macos/libSystem.js'
+import { coreFoundationSchema } from './macos/CoreFoundation.js'
+import type { InferLibrary } from './define.js'
 import { dlopen } from './index.js'
 import { resolveLibraryPathSync } from './paths.js'
-import { t } from './types.js'
 
 interface MacOSLibraryPathSet {
   readonly env: string
@@ -24,17 +25,9 @@ export const macosLibraryPaths = {
   },
 } as const satisfies Record<string, MacOSLibraryPathSet>
 
-export const macosLibSystemSchema = {
-  getpid: { args: [], returns: t.i32 },
-  strlen: { args: [t.cstring], returns: t.u64 },
-  strcmp: { args: [t.cstring, t.cstring], returns: t.i32 },
-  atoi: { args: [t.cstring], returns: t.i32 },
-} as const satisfies SymbolsSchema
+export const macosLibSystemSchema = libSystemSchema
 
-export const macosCoreFoundationSchema = {
-  CFAbsoluteTimeGetCurrent: { args: [], returns: t.f64 },
-  CFStringGetTypeID: { args: [], returns: t.u64 },
-} as const satisfies SymbolsSchema
+export const macosCoreFoundationSchema = coreFoundationSchema
 
 export async function openLibSystem(pathOverride?: string): Promise<InferLibrary<typeof macosLibSystemSchema>> {
   return dlopen(resolveMacOSLibraryPath(macosLibraryPaths.libSystem, pathOverride), macosLibSystemSchema)
@@ -75,3 +68,8 @@ function resolveMacOSInput(input: string): string {
     return input
   }
 }
+
+export * from './macos/zlib.js'
+export * from './macos/sqlite3.js'
+export * from './macos/Security.js'
+export * from './macos/SystemConfiguration.js'
