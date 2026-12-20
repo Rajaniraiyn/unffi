@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
   generateBindingModule,
@@ -32,23 +33,29 @@ describe('unffi unplugin integration', () => {
     expect(code).toContain('export async function openFixtureLib')
   })
 
-  test('caches generated virtual modules per plugin instance', async () => {
-    type LoadablePlugin = {
-      load?: (this: { warn(message: string): void }, id: string) => unknown | Promise<unknown>
+  test('watches the header and regenerates cached bindings on edits', async () => {
+    const dir = mkdtempSync(resolve('tests/unplugin/fixture-'))
+    try {
+      const header = resolve(dir, 'fixture.h')
+      writeFileSync(header, 'int first(void);')
+      const plugin = unplugin.raw({
+        entries: [{ name: 'fixture', header, libraryNames: ['libfixture.so'] }],
+      }, { framework: 'vite' }) as {
+        load(id: string): string
+        watchChange(id: string, change: { event: 'update' }): void
+      }
+      const id = '\0unffi:bindings:fixture'
+      const watched = new Set<string>()
+      const context = { addWatchFile(file: string) { watched.add(file) } }
+      const load = () => plugin.load.call(context, id)
+      expect(await load()).toContain('first:')
+      expect(watched.has(header)).toBe(true)
+      writeFileSync(header, 'int second(void);')
+      expect(await load()).toContain('first:')
+      plugin.watchChange(header, { event: 'update' })
+      expect(await load()).toContain('second:')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
     }
-    const plugin = unplugin.raw({
-      entries: [{
-        name: 'fixture',
-        header: resolve('tests/fixtures/headers/basic.h'),
-        libraryNames: ['libfixture.so'],
-      }],
-    }, { framework: 'vite' } as never) as LoadablePlugin
-    const id = '\0unffi:bindings:fixture'
-
-    const first = await plugin.load?.call({ warn() {} } as never, id)
-    const second = await plugin.load?.call({ warn() {} } as never, id)
-
-    expect(first).toBe(second)
-    expect(String(first)).toContain('export const fixtureSchema')
   })
 })

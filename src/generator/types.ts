@@ -6,6 +6,23 @@ export interface TypeMappingOptions {
 }
 
 const builtinAliases: Record<string, string> = {
+  int8_t: 'i8', uint8_t: 'u8',
+  int16_t: 'i16', uint16_t: 'u16',
+  int32_t: 'i32', uint32_t: 'u32',
+  int64_t: 'i64', uint64_t: 'u64',
+  intmax_t: 'i64', uintmax_t: 'u64',
+  off_t: 'i64', useconds_t: 'u32',
+  in_port_t: 'u16', in_addr_t: 'u32',
+  socklen_t: 'u32',
+  CFAbsoluteTime: 'f64', CFTimeInterval: 'f64',
+  CFOptionFlags: 'u64', CFHashCode: 'u64',
+  OSStatus: 'i32', UniChar: 'u16',
+  BYTE: 'u8', WORD: 'u16', WCHAR: 'u16',
+  SHORT: 'i16', USHORT: 'u16', INT: 'i32',
+  DWORD64: 'u64', LONGLONG: 'i64', ULONGLONG: 'u64',
+  LONG_PTR: 'i64', ULONG_PTR: 'u64', SIZE_T: 'u64', SSIZE_T: 'i64',
+  LPARAM: 'i64', WPARAM: 'u64', LRESULT: 'i64',
+  LPCWSTR: 'pointer', LPWSTR: 'pointer', LPVOID: 'pointer',
   bool: 'bool',
   _Bool: 'bool',
   char: 'i8',
@@ -27,6 +44,7 @@ const builtinAliases: Record<string, string> = {
   double: 'f64',
   void: 'void',
   size_t: 'u64',
+  __size_t: 'u64',
   ssize_t: 'i64',
   ptrdiff_t: 'i64',
   intptr_t: 'i64',
@@ -72,12 +90,11 @@ const tsTypes: Record<string, string> = {
 
 export function mapCType(type: string, options: TypeMappingOptions = {}): AbiType {
   const normalized = normalizeCType(type)
-  const aliasTable = { ...builtinAliases, ...options.aliases }
 
   if (normalized.endsWith('*')) {
     const pointerDepth = normalized.split('*').length - 1
     const base = normalized.replace(/\s*\*+\s*$/, '').trim()
-    if (isCharPointer(base)) return abiType(type, 'cstring', 1)
+    if (pointerDepth === 1 && isCharPointer(base)) return abiType(type, 'cstring', 1)
     return {
       source: type,
       kind: 'pointer',
@@ -88,8 +105,14 @@ export function mapCType(type: string, options: TypeMappingOptions = {}): AbiTyp
     }
   }
 
-  const key = normalizeAliasKey(normalized)
-  const kind = aliasTable[key]
+  const key = normalizeAliasKey(normalized).replace(/^(.*(?:short|long))_int$/, '$1')
+  const windows = options.platform === 'windows' ||
+    ((!options.platform || options.platform === 'portable') && process.platform === 'win32')
+  // Windows uses LLP64. C long stays 32-bit even on 64-bit Windows.
+  const kind = options.aliases?.[key] ??
+    (windows && (key === 'long' || key === 'signed_long') ? 'i32'
+      : windows && key === 'unsigned_long' ? 'u32'
+      : Object.hasOwn(builtinAliases, key) ? builtinAliases[key] : undefined)
   if (kind !== undefined) return abiType(type, kind)
 
   return {
@@ -122,7 +145,6 @@ function isCharPointer(base: string): boolean {
 
 export function normalizeCType(type: string): string {
   return type
-    .replace(/\bconst\b/g, 'const')
     .replace(/\bvolatile\b/g, '')
     .replace(/\brestrict\b/g, '')
     .replace(/\s+/g, ' ')
@@ -133,10 +155,10 @@ export function normalizeCType(type: string): string {
 
 function normalizeAliasKey(type: string): string {
   return type
-    .replace(/\bconst\b/g, 'const')
     .replace(/\bstruct\s+/g, '')
     .replace(/\benum\s+/g, '')
     .replace(/\s+/g, '_')
     .replace(/\*/g, '_ptr')
     .replace(/^const_/, '')
+    .replace(/_const$/, '')
 }

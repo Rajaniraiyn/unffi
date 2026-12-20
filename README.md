@@ -109,7 +109,9 @@ The generated surface is intentionally conservative: unsupported ABI shapes such
 
 ## Header generation plugins
 
-`unffi/unplugin` can generate typed binding modules from project-local `.h` and `.hpp` files in Vite, Rollup, Webpack, Rspack, esbuild, and Bun builds:
+Install the optional bundler peer with `bun add -d unplugin@^3.8.0`.
+
+`unffi/unplugin` uses Clang to generate JavaScript bindings from project-local `.h` and `.hpp` files. It exports adapters for Vite, Rollup, Rolldown, Webpack, Rspack, Rsbuild, esbuild, Bun, Farm and Unloader. Watch builds invalidate the cached module when the configured header changes.
 
 ```ts
 // vite.config.ts

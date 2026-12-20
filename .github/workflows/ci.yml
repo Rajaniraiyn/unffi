@@ -45,8 +45,9 @@ jobs:
       - if: matrix.runtime == 'bun'
         run: |
           bun run typecheck:tests
-          bun test tests/ffi.test.ts tests/napi.test.ts tests/types.test.ts
+          bun test
           bun tests/smoke/ffi.mjs
+          bun tests/smoke/unplugin.mjs
 
       # --- deno ---
       - if: matrix.runtime == 'deno'

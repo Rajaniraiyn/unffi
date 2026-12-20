@@ -5,6 +5,7 @@ export interface CodegenOptions {
   readonly pathsName?: string
   readonly openName?: string
   readonly importPrefix?: string
+  readonly format?: 'typescript' | 'javascript'
 }
 
 export function generateLibraryModule(binding: LibraryBinding, options: CodegenOptions = {}): string {
@@ -15,22 +16,31 @@ export function generateLibraryModule(binding: LibraryBinding, options: CodegenO
   const functions = binding.declarations.filter((item): item is FunctionBinding => item.kind === 'function')
   const platformOption = formatPlatformOption(binding.platform)
 
-  return [
+  const js = options.format === 'javascript'
+  const imports = js ? [
+    `import { dlopen, t } from '${importPrefix}'`,
+    `import { resolveBindingLibraryPathSync } from '${importPrefix}/paths'`,
+  ] : [
     `import type { InferLibrary, SymbolsSchema } from '${importPrefix}/define.js'`,
     `import { dlopen } from '${importPrefix}/index.js'`,
     `import { resolveBindingLibraryPathSync } from '${importPrefix}/paths.js'`,
     `import { t } from '${importPrefix}/types.js'`,
+  ]
+
+  return [
+    ...imports,
     '',
     `export const ${pathsName} = {`,
     `  env: ${JSON.stringify(binding.env ?? `UNFFI_${binding.name.toUpperCase()}_PATH`)},`,
     `  candidates: ${formatStringArray(binding.libraryNames)},`,
-    `} as const`,
+    js ? '}' : '} as const',
     '',
     `export const ${schemaName} = {`,
     ...functions.map(fn => `  ${quoteKey(fn.name)}: { args: [${fn.args.map(arg => arg.type.tExpression).join(', ')}], returns: ${fn.returns.tExpression} },`),
-    `} as const satisfies SymbolsSchema`,
+    js ? '}' : '} as const satisfies SymbolsSchema',
     '',
-    `export async function ${openName}(pathOverride?: string): Promise<InferLibrary<typeof ${schemaName}>> {`,
+    js ? `export async function ${openName}(pathOverride) {`
+      : `export async function ${openName}(pathOverride?: string): Promise<InferLibrary<typeof ${schemaName}>> {`,
     `  const path = resolveBindingLibraryPathSync(${pathsName}, { ${platformOption}pathOverride })`,
     `  return dlopen(path, ${schemaName})`,
     `}`,
