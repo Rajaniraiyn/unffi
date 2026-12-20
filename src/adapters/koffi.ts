@@ -43,7 +43,7 @@ function brand<T>(native: NativeType): CType<T> {
 
 export interface KoffiT extends CoreT {
   readonly koffi: {
-    /** UTF-16 string — for Windows APIs that use wide strings (koffi `str16`). */
+    /** UTF-16 string for Windows APIs that use wide strings (koffi `str16`). */
     readonly str16:   CType<string>
     /** Pointer-sized unsigned integer, returns `bigint` (koffi `uintptr_t`). */
     readonly uintptr: CType<bigint>
@@ -87,7 +87,7 @@ const coreKoffiTypes: Record<Exclude<CTypeKind, 'function'>, KoffiTypeSpec> = {
   f32:     'float32', f64: 'float64',
   cstring: 'str',     // koffi auto-encodes/decodes UTF-8 string ↔ char* (verified)
   pointer: 'void *',
-  buffer:  'void *',  // TypedArrays are passed zero-copy (verified — fill_buf mutates caller's Int32Array)
+  buffer:  'void *',  // TypedArrays are passed zero-copy
 }
 
 const koffiNamedExtras: Record<string, KoffiTypeSpec> = {
@@ -193,9 +193,20 @@ const koffiExtensions: KoffiT['koffi'] = {
 
 export const t: KoffiT = Object.assign({}, coreT, { koffi: koffiExtensions })
 
-type CallbackDef = { i: number; cb: CCallback<readonly CType<unknown>[], CType<unknown>> }
+type CallbackDef = { i: number; ptr: NativeType; cb: CCallback<readonly CType<unknown>[], CType<unknown>> }
 
-let cbCounter = 0
+// One native prototype per signature token, shared across repeated opens.
+const callbackTypes = new WeakMap<CallbackDef['cb'], NativeType>()
+
+function callbackType(cb: CallbackDef['cb']): NativeType {
+  const cached = callbackTypes.get(cb)
+  if (cached) return cached
+  const koffi = getKoffi()
+  const proto = koffi.proto(getKoffiType(cb.returnType), cb.argTypes.map(getKoffiType))
+  const ptr = koffi.pointer(proto)
+  callbackTypes.set(cb, ptr)
+  return ptr
+}
 
 export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): InferLibrary<S> {
   const resolvedPath = resolveLibraryPathSync(path)
@@ -206,19 +217,13 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
   for (const [name, def] of Object.entries(schema)) {
     // Per-callback proto-pointer types, indexed by arg position.
     const callbackDefs: CallbackDef[] = []
-    const cbPointerTypes: Record<number, NativeType> = {}
+
 
     const argTypes: KoffiTypeSpec[] = def.args.map((a: CType<unknown>, i: number) => {
       if (a.kind === 'function') {
         const cb = a as CCallback<readonly CType<unknown>[], CType<unknown>>
-        callbackDefs.push({ i, cb })
-        const proto = getKoffi().proto(
-          `__unffi_cb_${name}_${i}_${++cbCounter}`,
-          getKoffiType(cb.returnType),
-          cb.argTypes.map((tt: CType<unknown>) => getKoffiType(tt)),
-        )
-        const ptr = getKoffi().pointer(proto)
-        cbPointerTypes[i] = ptr
+        const ptr = callbackType(cb)
+        callbackDefs.push({ i, cb, ptr })
         return ptr
       }
       return getKoffiType(a)
@@ -244,7 +249,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
 
     symbols[name] = def.async
       ? (...callArgs: unknown[]) => {
-          const wrapped = wrapCallbacks(callArgs, callbackDefs, cbPointerTypes, callbacks)
+          const wrapped = wrapCallbacks(callArgs, callbackDefs, callbacks)
           return new Promise<unknown>((resolve, reject) =>
             fn.async(...wrapped, (err: Error | null, result: unknown) =>
               err ? reject(err) : resolve(normalizeReturnValue(returns, result)),
@@ -253,7 +258,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
         }
       : (...callArgs: unknown[]) => normalizeReturnValue(
           returns,
-          fn(...wrapCallbacks(callArgs, callbackDefs, cbPointerTypes, callbacks)),
+          fn(...wrapCallbacks(callArgs, callbackDefs, callbacks)),
         )
   }
 
@@ -279,12 +284,11 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
 function wrapCallbacks(
   args: unknown[],
   defs: CallbackDef[],
-  ptrTypes: Record<number, NativeType>,
   callbacks: CallbackRegistry<CallbackHandle>,
 ): unknown[] {
   if (defs.length === 0) return args
   const wrapped = args
-  for (const { i, cb } of defs) {
+  for (const { i, cb, ptr } of defs) {
     const userFn = args[i] as (...a: unknown[]) => unknown
     const cache = callbacks.forType(cb)
     const existing = cache.get(userFn)
@@ -292,7 +296,7 @@ function wrapCallbacks(
       wrapped[i] = existing
       continue
     }
-    const reg = getKoffi().register(userFn, ptrTypes[i]!)
+    const reg = getKoffi().register(userFn, ptr)
     cache.set(userFn, reg)
     wrapped[i] = reg
   }

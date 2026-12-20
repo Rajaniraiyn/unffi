@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/unffi?style=flat-square)](https://www.npmjs.com/package/unffi) [![license](https://img.shields.io/npm/l/unffi?style=flat-square)](./LICENSE) [![CI](https://img.shields.io/github/actions/workflow/status/rajaniraiyn/unffi/ci.yml?style=flat-square&label=CI)](https://github.com/rajaniraiyn/unffi/actions)
 
-Universal FFI for Bun, Deno, and Node.js — one schema, runtime-native performance.
+Call native libraries from Bun, Deno and Node.js with a typed schema.
 
 ## Install
 
@@ -69,6 +69,12 @@ import { libmSchema } from 'unffi/linux/libm'
 await using math = await dlopen('libm.so.6', pickSymbols(libmSchema, 'sqrt', 'cos'))
 console.log(math.symbols.sqrt(25)) // 5
 ```
+
+## Dependency compatibility
+
+Koffi is an optional dependency. Older Node releases and schemas using Koffi extensions need it at runtime. Node with native FFI can load ordinary schemas without it.
+
+TypeScript (5.2 through 7) and Node declarations (18, 20, 22, 24 or 26) are optional peers for consumers. The repository uses Node 26 declarations to check the native FFI adapter. Bun builds JavaScript and declarations and runs the type checks.
 
 ## Runtime-specific types
 

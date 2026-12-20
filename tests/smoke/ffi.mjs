@@ -21,6 +21,7 @@ assert.strictEqual(lib.symbols.add_f64(1.5, 2.5), 4.0)
 assert.strictEqual(lib.symbols.gt_i32(5, 3), true)
 assert.strictEqual(lib.symbols.gt_i32(3, 5), false)
 assert.strictEqual(lib.symbols.greet('World'), 'Hello, World')
+assert.equal(lib.symbols.greet('Ω🌎'), 'Hello, Ω🌎')
 assert.strictEqual(lib.symbols.noop(), undefined)
 
 const arr = new Int32Array([99, 1, 2, 3, 4, 5]).subarray(1)

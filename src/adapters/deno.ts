@@ -25,7 +25,7 @@ export interface DenoT extends CoreT {
      * Example:
      *   const Point = t.deno.struct([t.f32, t.f32])
      */
-    struct<const Fields extends readonly CType<any>[]>(fields: Fields): CType<Uint8Array>
+    struct<const Fields extends readonly CType<unknown>[]>(fields: Fields): CType<Uint8Array>
 
     /**
      * Zero-copy: return a Deno pointer to a TypedArray's memory.
@@ -70,11 +70,11 @@ const allDenoTypes: Record<string, Deno.NativeResultType> = { ...coreDenoTypes, 
 const StructDef = Symbol('unffi.deno.struct')
 type StructCType = CType<Uint8Array> & { readonly [StructDef]: Deno.NativeStructType }
 
-function isStructCType(t: CType<any>): t is StructCType {
+function isStructCType(t: CType<unknown>): t is StructCType {
   return (t as StructCType)[StructDef] !== undefined
 }
 
-function getDenoType(type: CType<any>): Deno.NativeType {
+function getDenoType(type: CType<unknown>): Deno.NativeType {
   if (isStructCType(type)) return type[StructDef]
   const kind = type.kind
   const mapped = allDenoTypes[kind]
@@ -83,7 +83,7 @@ function getDenoType(type: CType<any>): Deno.NativeType {
   throw new Error(`[unffi/deno] Unsupported FFI type "${kind}". ${runtimeHint(kind, 'deno')}`)
 }
 
-function getDenoResultType(type: CType<any>): Deno.NativeResultType {
+function getDenoResultType(type: CType<unknown>): Deno.NativeResultType {
   if (isStructCType(type)) return type[StructDef]
   const kind = type.kind
   const mapped = allDenoTypes[kind]
@@ -95,7 +95,7 @@ const denoExtensions: DenoT['deno'] = {
   usize: { kind: 'deno:usize' } as unknown as CType<bigint>,
   isize: { kind: 'deno:isize' } as unknown as CType<bigint>,
 
-  struct<const Fields extends readonly CType<any>[]>(fields: Fields): CType<Uint8Array> {
+  struct<const Fields extends readonly CType<unknown>[]>(fields: Fields): CType<Uint8Array> {
     const struct: Deno.NativeStructType = {
       struct: fields.map((f) => getDenoType(f)),
     }
@@ -118,11 +118,6 @@ export const t: DenoT = Object.assign({}, coreT, { deno: denoExtensions })
 
 declare const TextEncoder: { new (): { encode(input: string): Uint8Array } }
 const enc = new TextEncoder()
-
-function encodeCStringPtr(s: string): { ptr: Deno.PointerValue; bytes: Uint8Array } {
-  const bytes = enc.encode(s + '\0')
-  return { ptr: Deno.UnsafePointer.of(bytes), bytes }
-}
 
 function decodeCStringResult(ptr: Deno.PointerValue): string | null {
   if (ptr === null) return null
@@ -154,7 +149,7 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
       throw new Error(
         '[unffi] Deno FFI requires the --allow-ffi permission flag.\n' +
         '  Run your script with: deno run --allow-ffi <script.ts>\n' +
-        '  Docs: https://docs.deno.com/runtime/fundamentals/ffi/',
+        '  Docs: https://docs.deno.com/runtime/fundamentals/ffi/', { cause: e },
       )
     }
     throw e
@@ -183,14 +178,15 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
 
     wrappedSymbols[name] = (...args: unknown[]) => {
       const wrapped = args
-      const keepAlive: Uint8Array[] = []
+      let keepAlive: Uint8Array[] | undefined
 
       for (const i of cstringInIdx) {
         const v = wrapped[i]
         if (typeof v === 'string') {
-          const { ptr, bytes } = encodeCStringPtr(v)
+          const bytes = enc.encode(v + '\0')
+          keepAlive ??= []
           keepAlive.push(bytes)
-          wrapped[i] = ptr
+          wrapped[i] = Deno.UnsafePointer.of(bytes)
         }
         // If the caller already passed a Deno.PointerValue (advanced path), leave it.
       }
@@ -241,11 +237,13 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
 
       const result = rawFn(...wrapped)
 
+      if (!keepAlive && !returnsCstring) return result
+
       // Native code receives only a pointer. Retain its backing bytes until
       // the nonblocking call finishes and any aliased result has been read.
       function finish(value: unknown) {
         const decoded = returnsCstring ? decodeCStringResult(value as Deno.PointerValue) : value
-        keepAlive.length = 0
+        keepAlive = undefined
         return decoded
       }
       return result instanceof Promise ? result.then(finish) : finish(result)
