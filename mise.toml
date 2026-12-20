@@ -79,3 +79,9 @@ run = [
   "node tests/smoke/wasm.mjs",
   "deno run --allow-read tests/smoke/wasm.mjs",
 ]
+
+[tasks."test:native"]
+description = "Compile C, C++, Rust and Zig into a standalone Bun executable on Linux"
+depends = ["build"]
+tools = { rust = "1.100.1", zig = "0.17.1" }
+run = "bun tests/smoke/native-build.mjs"

@@ -1,3 +1,6 @@
+import { compileLibrary, implementation, type CompileOptions } from './generator/compile.js'
+import { createHash } from 'node:crypto'
+import { extname } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { nativeSource, sourceLanguage, loadSource, type SourceOptions } from './generator/direct.js'
 import { dirname, isAbsolute, resolve } from 'node:path'
@@ -20,7 +23,9 @@ export interface UnffiBindingEntry {
 export interface UnffiPluginOptions {
   readonly entries?: readonly UnffiBindingEntry[]
   /** Resolve local C/C++ sources as typed bindings, even on hosts that drop import attributes. */
-  readonly direct?: true | SourceOptions
+  readonly direct?: false | SourceOptions
+  /** Compile local sources for the build host. Omit to open existing libraries by path. */
+  readonly compile?: true | CompileOptions
   readonly diagnostics?: 'silent' | 'warn' | 'error'
   readonly clangPath?: string
 }
@@ -101,14 +106,21 @@ function directPath(id: string) {
   const attrs = new URLSearchParams(id.slice(index + 1)).get('attributes')
   if (!attrs) return
   try {
-    if (JSON.parse(attrs)?.type === 'unffi') return path
+    if (JSON.parse(attrs)?.type === 'ffi') return path
   } catch {
     // Unknown query parameters belong to the next loader.
     return
   }
 }
 
-export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
+export const unplugin = createUnplugin<UnffiPluginOptions | undefined>((options = {}, meta) => {
+  const direct = options.direct !== false
+  const settings = { ...(options.clangPath && { clangPath: options.clangPath }), ...options.direct }
+  const pending = new Set<() => void>()
+  function dispose() {
+    for (const cleanup of pending) cleanup()
+    pending.clear()
+  }
   const entries = new Map((options.entries ?? []).map((entry) => [entry.name, entry]))
   const generated = new Map<string, ReturnType<typeof bundleResult>>()
 
@@ -119,28 +131,44 @@ export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
         if (resolve(entry.header) === resolve(id)) generated.delete(name)
       }
     },
-    bun: { loader: 'js' },
+    bun: {
+      loader: 'js',
+      setup(build) {
+        if (options.compile) build.onEnd(dispose)
+      },
+    },
     resolveId(id, importer) {
-      if (
-        options.direct &&
-        importer &&
-        nativeSource.test(id) &&
-        (id.startsWith('./') || id.startsWith('../'))
-      ) {
+      if (direct && importer && nativeSource.test(id) && (id.startsWith('./') || id.startsWith('../'))) {
         return resolve(dirname(importer), id)
       }
       return resolveVirtualBindingId(id)
     },
     load(id) {
-      const path = options.direct && directPath(id)
+      const path = direct && directPath(id)
       try {
-        if (options.direct && path) {
+        if (path) {
           this.addWatchFile(path)
-          const settings = {
-            ...(options.clangPath && { clangPath: options.clangPath }),
-            ...(options.direct === true ? {} : options.direct),
+          let asset: { path: string; embedded: boolean } | undefined
+          if (options.compile) {
+            const file = implementation(path)
+            this.addWatchFile(file)
+            const binary = compileLibrary(file, settings, options.compile === true ? {} : options.compile)
+            if (meta.framework === 'bun') {
+              pending.add(binary.dispose)
+              asset = { path: binary.path, embedded: true }
+            } else {
+              try {
+                const bytes = readFileSync(binary.path)
+                const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16)
+                const fileName = 'unffi-' + hash + extname(binary.path)
+                this.emitFile({ type: 'asset', fileName, source: bytes })
+                asset = { path: './' + fileName, embedded: false }
+              } finally {
+                binary.dispose()
+              }
+            }
           }
-          const output = loadSource(path, settings)
+          const output = loadSource(path, settings, asset)
           if (options.diagnostics !== 'silent') {
             for (const diagnostic of output.diagnostics) this.warn(diagnostic.message)
           }

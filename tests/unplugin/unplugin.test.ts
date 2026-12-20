@@ -70,21 +70,21 @@ describe('unffi unplugin integration', () => {
   })
 })
 
-test('direct imports are opt-in and handle Rollup 5 attribute IDs', () => {
+test('direct imports can be disabled and handle Rollup 5 attribute IDs', () => {
   const header = resolve('tests/fixtures/headers/basic.h')
   const context = {
     addWatchFile(file: string) {
       expect(file).toBe(header)
     },
   }
-  const loader = (direct?: true) =>
-    unplugin.raw(direct ? { direct } : {}, { framework: 'rollup' }) as {
+  const loader = (direct = true) =>
+    unplugin.raw(direct ? {} : { direct: false }, { framework: 'rollup' }) as {
       load(id: string): { code: string; map: { sources: string[] } } | null
     }
   const attributed = (type: string) => header + '?attributes=' + encodeURIComponent(JSON.stringify({ type }))
-  expect(loader().load.call(context, header)).toBeNull()
+  expect(loader(false).load.call(context, header)).toBeNull()
   expect(loader(true).load.call(context, attributed('text'))).toBeNull()
-  const result = loader(true).load.call(context, attributed('unffi'))!
+  const result = loader(true).load.call(context, attributed('ffi'))!
   expect(result.code).toContain('export const schema')
   expect(result.map.sources).toEqual([header])
 })

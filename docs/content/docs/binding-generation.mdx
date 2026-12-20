@@ -5,7 +5,62 @@ description: Generate typed modules from C and C++ headers.
 
 UnFFI can generate binding modules from project-local `.h` and `.hpp` files. The same generator core backs shipped OS bindings and the `unffi/unplugin` integration.
 
-## Import a local source
+## Build native code with your app
+
+Use `with { type: 'ffi' }` for local C ABI imports. With `compile: true`, the
+plugin builds a shared library for the build host and supplies the path to `open()`.
+Enable compilation only for trusted sources. The TypeScript mapper reads C declarations
+without building or running the implementation.
+
+```c title="math.c"
+int add(int a, int b) { return a + b; }
+```
+
+```ts title="main.ts"
+import { open } from './math.c' with { type: 'ffi' }
+
+using math = open()
+console.log(math.symbols.add(20, 22))
+```
+
+```ts title="build.ts"
+import { bun } from 'unffi/unplugin'
+
+await Bun.build({
+  target: 'bun',
+  entrypoints: ['./main.ts'],
+  compile: { outfile: './app' },
+  plugins: [bun({ compile: true })],
+})
+```
+
+Install `unffi` and `unplugin`, put Clang on PATH and run `bun build.ts`.
+Bun's file loader embeds the shared library in the standalone executable.
+Build for the deployment OS and architecture. Linked system libraries must
+still be present on the destination.
+
+For this example set `compilerOptions.customConditions` to `["bun"]` and
+`contentMappers` to `[{ "package": "unffi", "options": { "compile": true } }]`.
+This gives the editor the same zero-argument opener as the build.
+
+| Import                              | Implementation                      | Build tool                  |
+| ----------------------------------- | ----------------------------------- | --------------------------- |
+| `math.c`                            | The imported file                   | Clang                       |
+| `math.cpp`, `math.cc` or `math.cxx` | The imported file with C linkage    | Clang C++ driver            |
+| `math.h`                            | A single sibling such as `math.rs`  | rustc, edition 2021, cdylib |
+| `math.h`                            | A single sibling such as `math.zig` | zig build-lib -dynamic      |
+
+For Rust and Zig, declare the exported ABI in the header and keep it in sync with
+the implementation. A header can also have one matching C or C++ implementation.
+The plugin rejects ambiguous matches. Use the existing-library workflow below for
+Cargo workspaces, multiple translation units, custom link flags or cross compilation.
+
+Set `compile: { env: { CC: 'clang', CXX: 'clang++' } }` to pass process environment
+overrides. The build also accepts `RUSTC` and `ZIG`. Rollup and esbuild emit the
+native asset beside the ESM entry. Use an output directory with a flat layout and
+ship the shared library with the JS file. For esbuild use `outdir` and `write: true`.
+
+## Open an existing library
 
 A direct import describes the C ABI. Compile the shared library separately and pass
 its path to `open`. The file can be a header or a source file containing definitions.
@@ -22,7 +77,7 @@ clang -shared -fPIC math.c -o math.so
 ```
 
 ```ts title="main.ts"
-import { open } from './math.c' with { type: 'unffi' }
+import { open } from './math.c' with { type: 'ffi' }
 
 await using math = await open('./math')
 const values = new Float64Array([1, 2, 3])
@@ -131,7 +186,6 @@ import { vite as unffi } from 'unffi/unplugin'
 export default {
   plugins: [
     unffi({
-      direct: true,
       entries: [
         {
           name: 'math',
@@ -152,7 +206,7 @@ await using math = await openMath()
 
 The plugin exports adapters for Vite, Rollup, Rolldown, Webpack, Rspack, Rsbuild, esbuild, Bun, Farm and Unloader.
 
-Set `direct: true` for local source imports, or use `direct: { includeDirs: [...], defines: {...} }`
+Local source imports are enabled by default. Use `direct: false` to disable them, or use `direct: { includeDirs: [...], defines: {...} }`
 with the same options as the mapper. Bundler include paths are relative to the build working directory.
 The `entries` list is optional when using only direct imports. Use a virtual entry when the library
 path, environment overrides and fallback names belong in the build configuration.

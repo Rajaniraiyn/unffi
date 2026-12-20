@@ -9,7 +9,7 @@ plugin({
   name: 'unffi',
   setup(build) {
     build.onResolve({ filter: nativeSource }, ({ path, importer, with: attributes }) => {
-      if (attributes?.type && attributes.type !== 'unffi') return
+      if (attributes?.type && attributes.type !== 'ffi') return
       if (!path.startsWith('./') && !path.startsWith('../')) return
       return { path: resolve(dirname(importer), path), namespace: 'unffi' }
     })

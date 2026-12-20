@@ -13,7 +13,27 @@ yarn add unffi
 bun add unffi
 ```
 
-## Quick Start
+## Import native sources
+
+Use `with { type: 'ffi' }` for local bindings. Install `unplugin` as a dev dependency for builds.
+
+```ts
+import { open } from './math.c' with { type: 'ffi' }
+
+using math = open()
+console.log(math.symbols.add(20, 22))
+```
+
+Pass `plugins: [bun({ compile: true })]` to `Bun.build` with `bun` from
+`unffi/unplugin`. Bun standalone builds embed the host library. For Rust and
+Zig, import a matching C header beside the implementation. See the
+[build and editor guide](https://unffi.rajaniraiyn.dev/docs/binding-generation)
+for TypeScript 7.1 content mappers and Bun, esbuild and Rollup examples.
+
+To load a prebuilt library, use `open('./math')` with `bun --preload unffi/register main.ts`
+or `node --import unffi/register main.ts` on Node 26. Both loaders need Clang on PATH.
+
+## Manual schemas
 
 ```ts
 import { dlopen, t } from 'unffi'
@@ -119,23 +139,6 @@ console.log(kernel32.symbols.GetCurrentProcessId())
 
 The generated surface is intentionally conservative: unsupported ABI shapes such as C++ classes, Objective-C messaging, COM vtables, variadic functions, bitfields, and ownership-heavy structs are skipped until `unffi` can model them safely.
 
-## Import C and C++ files
-
-With Clang on PATH, run `bun --preload unffi/register main.ts` or
-`node --import unffi/register main.ts` on Node 26. Compile the library separately.
-
-```ts
-import { open } from './math.h' with { type: 'unffi' }
-
-await using math = await open('./math')
-console.log(math.symbols.add(20, 22))
-```
-
-For TypeScript 7.1 editor support, add `"contentMappers": [{ "package": "unffi" }]`
-at the top level of the consuming project's tsconfig. Run `bun check --runExternalCode`
-in a trusted project. See [binding generation](https://unffi.rajaniraiyn.dev/docs/binding-generation)
-for the complete example and bundler setup.
-
 ## Header generation plugins
 
 Install the optional bundler peer with `bun add -d unplugin@^3.8.0`.
@@ -199,6 +202,7 @@ Mise pins Bun, Node and Deno. On Linux it also installs Clang, SQLite and zlib t
 
 - `mise run test` builds the local fixture in `.fixtures/` and runs Bun and bundler checks.
 - `mise run test:os` tests the current platform on all three runtimes.
+- `mise run test:native` builds a Linux standalone executable with C, C++, Rust and Zig. Mise installs the task-specific Rust and Zig compilers.
 - `mise run test:wasm` compiles and exercises a C module on Linux.
 - `MISE_NODE_VERSION=24 mise run test:node` exercises Koffi on Node 24.
 - `mise run docs` serves the docs. `mise run docs:build` exports the static site.

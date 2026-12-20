@@ -16,8 +16,8 @@ try {
   writeFileSync(
     entry,
     `
- import {open} from './math.h' with {type:'unffi'}
- import {open as openMore} from './more.c' with {type:'unffi'}
+ import {open} from './math.h' with {type:'ffi'}
+ import {open as openMore} from './more.c' with {type:'ffi'}
  import assert from 'node:assert/strict'
  using math=open('./.fixtures/math')
  assert.equal(math.symbols.add_i32(20,22),42)
@@ -36,7 +36,7 @@ try {
     target: 'bun',
     entrypoints: [entry],
     external: ['unffi', 'unffi/*'],
-    plugins: [bun({ direct: true })],
+    plugins: [bun()],
   })
   const bundle = resolve(dir, 'bundle.mjs')
   await Bun.write(bundle, outputs[0])

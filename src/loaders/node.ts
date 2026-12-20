@@ -5,7 +5,7 @@ import { loadSource, nativeSource } from '../generator/direct.js'
 
 registerHooks({
   load(url, context, nextLoad) {
-    if (url.startsWith('file:') && context.importAttributes?.type === 'unffi' && nativeSource.test(url)) {
+    if (url.startsWith('file:') && context.importAttributes?.type === 'ffi' && nativeSource.test(url)) {
       const output = loadSource(fileURLToPath(url))
       return {
         format: 'module',

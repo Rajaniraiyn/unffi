@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import type { SymbolsSchema } from './define.js'
 import { resolveBindingLibraryPathSync, type BindingLibraryPaths, type LibraryPlatform } from './paths.js'
 
@@ -45,4 +46,16 @@ export function createLibraryOpener<S extends SymbolsSchema, R>(
   const open = createOpener(schema, load, source)
   return async (pathOverride?: string) =>
     open(resolveBindingLibraryPathSync(paths, { ...(platform && { platform }), pathOverride }))
+}
+
+/** Resolve the emitted file relative to the bundle, including Bun standalone paths. */
+export function createAssetOpener<S extends SymbolsSchema, R>(
+  schema: S,
+  load: (path: string, schema: S) => R,
+  source: Origin,
+  asset: string,
+  base: string,
+) {
+  const open = createOpener(schema, load, source)
+  return (path?: string) => open(path ?? fileURLToPath(new URL(asset, base)))
 }

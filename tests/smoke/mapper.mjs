@@ -31,7 +31,9 @@ try {
         noEmit: true,
         types: [],
       },
-      contentMappers: [{ package: 'unffi', options: { includeDirs: ['include'], defines: { MATH: 1 } } }],
+      contentMappers: [
+        { package: 'unffi', options: { compile: true, includeDirs: ['include'], defines: { MATH: 1 } } },
+      ],
       files: ['main.ts'],
     }),
   )
@@ -42,10 +44,10 @@ try {
   write('cpp.hpp', 'extern "C" int count(void);')
   write(
     'main.ts',
-    `import { open, schema } from './math.h' with { type: 'unffi' }
-import { schema as c } from './source.c'
-import { schema as cpp } from './cpp.hpp'
-using lib=open('./math')
+    `import { open, schema } from './math.h' with { type: 'ffi' }
+import { schema as c } from './source.c' with {type:'ffi'}
+import { schema as cpp } from './cpp.hpp' with {type:'ffi'}
+using lib=open()
 await using second=await open('./math')
 second.symbols.scale(new Float64Array(2),2)
 // @ts-expect-error A double pointer requires 64-bit elements.
