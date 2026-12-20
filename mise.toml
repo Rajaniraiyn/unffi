@@ -32,6 +32,7 @@ run = [
   "bun tests/smoke/ffi.mjs",
   "bun tests/smoke/unplugin.mjs",
   "bun tests/smoke/mapper.mjs",
+  "bun tests/smoke/direct.mjs",
   "bun tests/smoke/bundles.mjs",
   "bun tests/smoke/consumer.mjs",
 ]
