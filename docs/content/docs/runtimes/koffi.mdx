@@ -3,13 +3,7 @@ title: Node.js (koffi)
 description: Using unffi with the koffi backend on Node.js — structs, output params, opaque handles, wide strings.
 ---
 
-Node.js has no stable built-in FFI before v26.3.0. unffi uses [koffi](https://koffi.dev) — a pre-compiled native addon, no build step. It installs as an optional peer dependency.
-
-```sh
-npm install unffi koffi
-```
-
-If `koffi` is missing, `dlopen` throws with a clear install hint. When running on Node ≥26.3.0 with `--experimental-ffi`, unffi prefers native `node:ffi` automatically — fall back to koffi explicitly by importing from `'unffi'` and using koffi-specific types.
+unffi loads [Koffi](https://koffi.dev) when native FFI is unavailable or a schema uses a Koffi extension such as `t.koffi.str16`. All symbols in that library then use the same backend.
 
 ## Quick start
 
@@ -138,7 +132,7 @@ const koffi = t.koffi.raw
 
 ## Installation
 
-koffi is an optional peer dependency. Install it alongside unffi:
+Koffi is an optional dependency. If your package manager skipped it, install it explicitly.
 
 ```sh
 npm install unffi koffi

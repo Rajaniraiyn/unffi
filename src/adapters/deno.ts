@@ -1,9 +1,13 @@
+import { CallbackRegistry } from './callbacks.js'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
 import type { CCallback, CType, CTypeKind, CoreT } from '../types.js'
 import { libraryExtensions, resolveLibraryPath } from '../paths.js'
 import { t as coreT } from '../types.js'
 import { runtimeHint } from './hints.js'
 
+export type { CType, CCallback, CTypeKind, Ptr, InferCType, InferTuple, CoreT } from '../types.js'
+export { defineSchema, pickSymbols } from '../types.js'
+export type { InferArgs, InferResult, SymbolDef, SymbolsSchema, InferSymbolFn } from '../define.js'
 export type { InferLibrary }
 
 export interface DenoT extends CoreT {
@@ -21,7 +25,7 @@ export interface DenoT extends CoreT {
      * Example:
      *   const Point = t.deno.struct([t.f32, t.f32])
      */
-    struct<const Fields extends readonly CType<any>[]>(fields: Fields): CType<Uint8Array>
+    struct<const Fields extends readonly CType<unknown>[]>(fields: Fields): CType<Uint8Array>
 
     /**
      * Zero-copy: return a Deno pointer to a TypedArray's memory.
@@ -66,11 +70,11 @@ const allDenoTypes: Record<string, Deno.NativeResultType> = { ...coreDenoTypes, 
 const StructDef = Symbol('unffi.deno.struct')
 type StructCType = CType<Uint8Array> & { readonly [StructDef]: Deno.NativeStructType }
 
-function isStructCType(t: CType<any>): t is StructCType {
+function isStructCType(t: CType<unknown>): t is StructCType {
   return (t as StructCType)[StructDef] !== undefined
 }
 
-function getDenoType(type: CType<any>): Deno.NativeType {
+function getDenoType(type: CType<unknown>): Deno.NativeType {
   if (isStructCType(type)) return type[StructDef]
   const kind = type.kind
   const mapped = allDenoTypes[kind]
@@ -79,7 +83,7 @@ function getDenoType(type: CType<any>): Deno.NativeType {
   throw new Error(`[unffi/deno] Unsupported FFI type "${kind}". ${runtimeHint(kind, 'deno')}`)
 }
 
-function getDenoResultType(type: CType<any>): Deno.NativeResultType {
+function getDenoResultType(type: CType<unknown>): Deno.NativeResultType {
   if (isStructCType(type)) return type[StructDef]
   const kind = type.kind
   const mapped = allDenoTypes[kind]
@@ -91,7 +95,7 @@ const denoExtensions: DenoT['deno'] = {
   usize: { kind: 'deno:usize' } as unknown as CType<bigint>,
   isize: { kind: 'deno:isize' } as unknown as CType<bigint>,
 
-  struct<const Fields extends readonly CType<any>[]>(fields: Fields): CType<Uint8Array> {
+  struct<const Fields extends readonly CType<unknown>[]>(fields: Fields): CType<Uint8Array> {
     const struct: Deno.NativeStructType = {
       struct: fields.map((f) => getDenoType(f)),
     }
@@ -114,11 +118,6 @@ export const t: DenoT = Object.assign({}, coreT, { deno: denoExtensions })
 
 declare const TextEncoder: { new (): { encode(input: string): Uint8Array } }
 const enc = new TextEncoder()
-
-function encodeCStringPtr(s: string): { ptr: Deno.PointerValue; bytes: Uint8Array } {
-  const bytes = enc.encode(s + '\0')
-  return { ptr: Deno.UnsafePointer.of(bytes), bytes }
-}
 
 function decodeCStringResult(ptr: Deno.PointerValue): string | null {
   if (ptr === null) return null
@@ -150,17 +149,13 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
       throw new Error(
         '[unffi] Deno FFI requires the --allow-ffi permission flag.\n' +
         '  Run your script with: deno run --allow-ffi <script.ts>\n' +
-        '  Docs: https://docs.deno.com/runtime/fundamentals/ffi/',
+        '  Docs: https://docs.deno.com/runtime/fundamentals/ffi/', { cause: e },
       )
     }
     throw e
   }
 
-  // NO FinalizationRegistry on UnsafeCallbacks. C may retain the
-  // pointer after the JS function becomes unreachable (stored handler,
-  // signal/atexit hook), so GC-driven free races with a live C-side caller.
-  // Lifetime is bound to the library, freed in close().
-  const callbacks = new Set<Deno.UnsafeCallback>()
+  const callbacks = new CallbackRegistry<Deno.UnsafeCallback>()
   const wrappedSymbols: Record<string, (...args: unknown[]) => unknown> = {}
 
   for (const [name, def] of Object.entries(schema)) {
@@ -182,15 +177,16 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
     }
 
     wrappedSymbols[name] = (...args: unknown[]) => {
-      const wrapped: unknown[] = [...args]
-      const keepAlive: Uint8Array[] = []
+      const wrapped = args
+      let keepAlive: Uint8Array[] | undefined
 
       for (const i of cstringInIdx) {
         const v = wrapped[i]
         if (typeof v === 'string') {
-          const { ptr, bytes } = encodeCStringPtr(v)
+          const bytes = enc.encode(v + '\0')
+          keepAlive ??= []
           keepAlive.push(bytes)
-          wrapped[i] = ptr
+          wrapped[i] = Deno.UnsafePointer.of(bytes)
         }
         // If the caller already passed a Deno.PointerValue (advanced path), leave it.
       }
@@ -198,6 +194,12 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
       for (const i of callbackIdx) {
         const cb     = def.args[i] as CCallback<readonly CType<unknown>[], CType<unknown>>
         const userFn = wrapped[i] as (...a: unknown[]) => unknown
+        const cache = callbacks.forType(cb)
+        const existing = cache.get(userFn)
+        if (existing !== undefined) {
+          wrapped[i] = existing.pointer
+          continue
+        }
 
         const cbCstrIdx = cb.argTypes
           .map((a, j) => (a.kind === 'cstring' ? j : -1))
@@ -229,22 +231,22 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
           } as Deno.UnsafeCallbackDefinition,
           inner as Deno.UnsafeCallbackFunction,
         )
-        callbacks.add(unsafeCb)
+        cache.set(userFn, unsafeCb)
         wrapped[i] = unsafeCb.pointer
       }
 
       const result = rawFn(...wrapped)
 
-      if (returnsCstring) {
-        if (result instanceof Promise) {
-          return result.then((r) => decodeCStringResult(r as Deno.PointerValue))
-        }
-        return decodeCStringResult(result as Deno.PointerValue)
-      }
+      if (!keepAlive && !returnsCstring) return result
 
-      // Touch keepAlive after the call so the optimiser cannot drop it.
-      void keepAlive.length
-      return result
+      // Native code receives only a pointer. Retain its backing bytes until
+      // the nonblocking call finishes and any aliased result has been read.
+      function finish(value: unknown) {
+        const decoded = returnsCstring ? decodeCStringResult(value as Deno.PointerValue) : value
+        keepAlive = undefined
+        return decoded
+      }
+      return result instanceof Promise ? result.then(finish) : finish(result)
     }
   }
 
@@ -252,8 +254,7 @@ export async function dlopen<const S extends SymbolsSchema>(path: string, schema
   function close() {
     if (closed) return  // idempotent: safe to call after `using` already disposed
     closed = true
-    for (const cb of callbacks) cb.close()
-    callbacks.clear()
+    callbacks.close(cb => cb.close())
     lib.close()
   }
 

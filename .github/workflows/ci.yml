@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 jobs:
   test:
@@ -17,12 +16,14 @@ jobs:
           - { name: bun,              runtime: bun,  os: ubuntu-latest }
           - { name: deno,             runtime: deno, os: ubuntu-latest }
           - { name: node-22-koffi,    runtime: node, os: ubuntu-latest, node-version: '22' }
-          - { name: node-26-native,   runtime: node, os: ubuntu-latest, node-version: '26', ffi_flag: '--experimental-ffi' }
+          - { name: node-24-koffi,    runtime: node, os: ubuntu-latest, node-version: '24' }
+          - { name: node-26-fallback, runtime: node, os: ubuntu-latest, node-version: '26', ffi_flag: '--no-experimental-ffi' }
+          - { name: node-26-native,   runtime: node, os: ubuntu-latest, node-version: '26' }
 
     steps:
       - uses: actions/checkout@v4
 
-      # Every runtime needs bun for install + build (tsgo via @typescript/native-preview).
+      # Every runtime needs bun for install + build.
       - uses: oven-sh/setup-bun@v2
 
       - if: matrix.runtime == 'deno'
@@ -35,19 +36,17 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      - run: bun install
+      - run: bun install --frozen-lockfile
 
       - run: bun run build
 
-      # --- bun ---
-      - if: matrix.runtime == 'bun'
-        run: cc -shared -fPIC -o /tmp/unffi_math.so tests/fixtures/math.c
+      - run: cc -shared -fPIC -o /tmp/unffi_math.so tests/fixtures/math.c
 
       - if: matrix.runtime == 'bun'
-        run: bun test tests/ffi.test.ts
-
-      - if: matrix.runtime == 'bun'
-        run: bun test tests/napi.test.ts
+        run: |
+          bun run typecheck:tests
+          bun test tests/ffi.test.ts tests/napi.test.ts tests/types.test.ts
+          bun tests/smoke/ffi.mjs
 
       # --- deno ---
       - if: matrix.runtime == 'deno'
@@ -55,54 +54,13 @@ jobs:
 
       # --- node (koffi fallback & native node:ffi) ---
       - if: matrix.runtime == 'node'
-        run: cc -shared -fPIC -o /tmp/unffi_math.so tests/fixtures/math.c
-
-      - if: matrix.runtime == 'node'
         run: node tests/koffi-bigint-built.mjs
 
-      # Run a focused inline test using the compiled dist output (avoids bun:ffi / bun:test imports).
       - if: matrix.runtime == 'node'
-        run: |
-          node ${{ matrix.ffi_flag }} --input-type=module -e "
-          import { dlopen, t } from './dist/adapters/node.js';
-          import assert from 'assert';
+        run: node ${{ matrix.ffi_flag }} tests/smoke/ffi.mjs
 
-          const ext = process.platform === 'darwin' ? 'dylib' : 'so';
-
-          const lib = dlopen('/tmp/unffi_math.' + ext, {
-            add_i32: { args: [t.i32,  t.i32  ], returns: t.i32     },
-            add_i64: { args: [t.i64,  t.i64  ], returns: t.i64     },
-            add_f64: { args: [t.f64,  t.f64  ], returns: t.f64     },
-            gt_i32:  { args: [t.i32,  t.i32  ], returns: t.bool    },
-            greet:   { args: [t.cstring       ], returns: t.cstring },
-            noop:    { args: [                 ], returns: t.void   },
-            sum_i32: { args: [t.buffer, t.i32 ], returns: t.i32    },
-          });
-
-          assert.strictEqual(lib.symbols.add_i32(10, 20), 30);
-          assert.strictEqual(Number(lib.symbols.add_i64(1n, 2n)), 3);
-          assert.strictEqual(lib.symbols.add_f64(1.5, 2.5), 4.0);
-          assert.strictEqual(lib.symbols.gt_i32(5, 3), true);
-          assert.strictEqual(lib.symbols.gt_i32(3, 5), false);
-          assert.strictEqual(lib.symbols.greet('World'), 'Hello, World');
-          assert.strictEqual(lib.symbols.noop(), undefined);
-
-          const arr = new Int32Array([1, 2, 3, 4, 5]);
-          assert.strictEqual(lib.symbols.sum_i32(arr, arr.length), 15);
-
-          const lib2 = dlopen('/tmp/unffi_math.' + ext, {
-            apply:       { args: [t.fn([t.i32], t.i32), t.i32], returns: t.i32 },
-            with_message: { args: [t.fn([t.cstring], t.void), t.cstring], returns: t.void },
-          });
-          assert.strictEqual(lib2.symbols.apply((x) => x * 2, 5), 10);
-          let received = null;
-          lib2.symbols.with_message((msg) => { received = msg; }, 'hello');
-          assert.strictEqual(received, 'hello');
-
-          lib2.close();
-          lib.close();
-          console.log('OK');
-          "
+      - if: matrix.runtime == 'deno'
+        run: deno run --allow-ffi --allow-env --allow-read tests/smoke/ffi.mjs
 
   os-bindings:
     name: os-bindings-${{ matrix.name }}
@@ -128,7 +86,7 @@ jobs:
         with:
           deno-version: v2.x
 
-      - run: bun install
+      - run: bun install --frozen-lockfile
 
       - run: bun run build
 
@@ -136,6 +94,8 @@ jobs:
         run: bun test tests/paths.test.ts
 
       - run: bun test ${{ matrix.bun-test }}
+
+      - run: bun tests/smoke/os-bindings.mjs ${{ matrix.module }}
 
       - run: node tests/smoke/os-bindings.mjs ${{ matrix.module }}
 
