@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "node_modules/.cache/unffi/bun",
+    "types": ["bun"]
+  },
+  "include": ["src/adapters/bun.ts", "checks/bun.ts"],
+  "references": [
+    {
+      "path": "./tsconfig.core.json"
+    },
+    {
+      "path": "./tsconfig.shared.json"
+    }
+  ]
+}

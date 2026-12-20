@@ -1,5 +1,5 @@
 import type { InferLibrary, SymbolDef } from './define.js'
-import type { CType, CTypeKind } from './types.js'
+import type { CType, CTypeKind } from './ctype.js'
 import { scalars as t } from './scalars.js'
 
 export { defineSchema, pickSymbols } from './define.js'

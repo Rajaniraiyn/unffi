@@ -1,4 +1,4 @@
-import type { CoreT, CType, CTypeKind, Ptr, CCallback } from './types.js'
+import type { CoreT, CType, CTypeKind, Ptr, CCallback } from './ctype.js'
 import { c, scalars } from './scalars.js'
 
 // All supported system bindings use a 64-bit ABI. Fail at signature
