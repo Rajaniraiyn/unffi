@@ -96,10 +96,10 @@ These modules use the same schema inference and `await using` lifecycle as manua
     add: { args: [t.i32, t.i32], returns: t.i32 },
   })
   lib.symbols.add(1, 2)
-} // ← lib.close() here
+}
 ```
 
-Manual lifecycle:
+If your runtime cannot parse `using`, dispose the handle in a `finally` block.
 
 ```ts
 const lib = await dlopen('./math', {
@@ -112,7 +112,7 @@ try {
 }
 ```
 
-`close()`, `[Symbol.dispose]()`, and `[Symbol.asyncDispose]()` are all available and idempotent.
+Both `lib[Symbol.dispose]()` and `await lib[Symbol.asyncDispose]()` release the handle at most once. Finish pending calls and stop native callbacks before leaving the scope. Disposal does not wait for work in flight.
 
 ## Passing callbacks
 

@@ -13,8 +13,6 @@ export type { InferArgs, InferResult, SymbolDef, SymbolsSchema, InferSymbolFn } 
 export type { InferLibrary, KoffiT }
 
 export const NODE_FFI_MIN_VERSION = '26.3.0'
-/** @deprecated This is the minimum supported version. The API remains experimental. */
-export const NODE_FFI_STABLE_VERSION = NODE_FFI_MIN_VERSION
 export const t: KoffiT = koffiT
 
 type NodeFFIModule = typeof import('node:ffi')

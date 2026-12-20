@@ -6,17 +6,16 @@ export function library<S extends SymbolsSchema>(
   symbols: Record<string, (...args: never[]) => unknown>,
   release: (() => void) | undefined,
 ): InferLibrary<S> {
-  function close() {
-    const dispose = release
+  function dispose() {
+    const cleanup = release
     release = undefined
-    dispose?.()
+    cleanup?.()
   }
   return {
     symbols: symbols as InferLibrary<S>['symbols'],
-    close,
-    [Symbol.dispose]: close,
+    [Symbol.dispose]: dispose,
     async [Symbol.asyncDispose]() {
-      close()
+      dispose()
     },
   }
 }

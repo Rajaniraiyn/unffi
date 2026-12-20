@@ -18,7 +18,6 @@ export type InferSymbolFn<S extends SymbolDef> = (...args: InferArgs<S>) => Infe
 export type InferLibrary<S extends SymbolsSchema> = Disposable &
   AsyncDisposable & {
     readonly symbols: { readonly [K in keyof S]: InferSymbolFn<S[K]> }
-    close(): void
   }
 
 /** Preserve tuple and literal inference for schemas defined outside dlopen. */

@@ -24,12 +24,8 @@ import { dlopen } from 'unffi'
 import { pickSymbols } from 'unffi/types'
 import { libmSchema } from 'unffi/linux/libm'
 
-const math = await dlopen('libm.so.6', pickSymbols(libmSchema, 'hypot'))
-try {
-  console.log(math.symbols.hypot(3, 4)) // 5
-} finally {
-  math.close()
-}
+await using math = await dlopen('libm.so.6', pickSymbols(libmSchema, 'hypot'))
+console.log(math.symbols.hypot(3, 4)) // 5
 ```
 
 Keep reusable schemas in `defineSchema` from `unffi/types`. Import runtime extensions from `unffi`. Check these details when translating a prototype.

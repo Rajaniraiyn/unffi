@@ -8,15 +8,16 @@ test('disposal preserves callable identity and releases exactly once, including 
   let releases = 0
   const handle = library<{ identity: { args: [typeof t.i32]; returns: typeof t.i32 } }>({ identity }, () => {
     releases++
-    handle.close()
+    handle[Symbol.dispose]()
   })
+  expect('close' in handle).toBe(false)
   expect(handle.symbols.identity).toBe(identity)
   {
     await using first = handle
     using second = first
     expect(second.symbols.identity(42)).toBe(42)
   }
-  handle.close()
+  handle[Symbol.dispose]()
   expect(releases).toBe(1)
 })
 
@@ -27,7 +28,7 @@ test('async disposal rejects on cleanup failure and does not release twice', asy
     throw new Error('failed cleanup')
   })
   await expect(handle[Symbol.asyncDispose]()).rejects.toThrow('failed cleanup')
-  handle.close()
+  handle[Symbol.dispose]()
   expect(count).toBe(1)
 })
 

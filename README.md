@@ -58,8 +58,6 @@ console.log(lib.symbols.greet('world'))
 
 lib.symbols.on_greet((msg) => console.log(msg), 'unffi')
 // → "Hello, unffi!"
-
-// lib.close() called automatically via await using (Symbol.asyncDispose)
 ```
 
 ## Runtimes
@@ -75,7 +73,7 @@ lib.symbols.on_greet((msg) => console.log(msg), 'unffi')
 
 Package export conditions select the Bun, Deno or Node adapter. On Node 26.3 and later, unffi prefers [experimental native FFI](https://nodejs.org/api/ffi.html) when available. It loads Koffi on demand if native FFI is unavailable or the schema uses `t.koffi` types.
 
-Reuse the same callback function and `t.fn` token to share a native registration within a library. Registrations stay alive until `close()`. Stop native callers and await pending calls before closing the library.
+Reuse the same callback function and `t.fn` token to share a native registration within a library. Registrations stay alive until disposal. Stop native callers and await pending calls before closing the library.
 
 Symbols marked `async: true` return promises. Bun and native Node calls can still block the calling thread. Deno and Koffi support offloading calls.
 
