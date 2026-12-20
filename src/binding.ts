@@ -48,14 +48,21 @@ export function createLibraryOpener<S extends SymbolsSchema, R>(
     open(resolveBindingLibraryPathSync(paths, { ...(platform && { platform }), pathOverride }))
 }
 
-/** Resolve the emitted file relative to the bundle, including Bun standalone paths. */
-export function createAssetOpener<S extends SymbolsSchema, R>(
+// A function can outlive its module namespace. Keep its owner reachable
+// without wrapping calls or permanently rooting unloaded module graphs.
+const owners = new WeakMap<object, object>()
+export function moduleSymbols<S extends object>(owner: { readonly symbols: S }): S {
+  for (const fn of Object.values(owner.symbols)) owners.set(fn, owner)
+  return owner.symbols
+}
+
+export async function bindModule<S extends SymbolsSchema, T extends object>(
   schema: S,
-  load: (path: string, schema: S) => R,
+  load: (path: string, schema: S) => { symbols: T } | Promise<{ symbols: T }>,
   source: Origin,
   asset: string,
   base: string,
 ) {
-  const open = createOpener(schema, load, source)
-  return (path?: string) => open(path ?? fileURLToPath(new URL(asset, base)))
+  const path = fileURLToPath(new URL(asset, base))
+  return moduleSymbols(await createOpener(schema, load, source)(path))
 }

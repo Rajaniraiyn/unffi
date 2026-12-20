@@ -1,3 +1,4 @@
+import { basename, extname } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { genImport, genString } from 'knitwork'
 export { inlineSource } from './output.js'
@@ -9,8 +10,6 @@ import { parseHeaderWithClang } from './parser.js'
 export interface SourceOptions extends Partial<Pick<HeaderSource, 'language' | 'defines' | 'includeDirs'>> {
   readonly platform?: BindingPlatform
   readonly clangPath?: string
-  /** Type an opener with a bundled default library. Type checking parses declarations without building a library. */
-  readonly compile?: boolean
 }
 
 export const nativeSource = /\.(?:c|h|cc|cpp|cxx|hh|hpp|hxx)$/
@@ -52,7 +51,7 @@ export function transformSource(
   format: 'typescript' | 'javascript' | 'editor' = 'typescript',
   asset?: { path: string; embedded: boolean },
 ) {
-  const { platform, clangPath, compile, language = sourceLanguage(fileName), ...header } = options
+  const { platform, clangPath, language = sourceLanguage(fileName), ...header } = options
   const parsed = parseHeaderWithClang(
     { ...header, path: fileName, language },
     {
@@ -68,8 +67,6 @@ export function transformSource(
       format === 'javascript' ? error.message.replaceAll('<stdin>', () => fileName) : error.message,
     )
   const typed = format !== 'javascript'
-  const bundled = asset !== undefined || (typed && compile)
-  const factory = bundled ? 'createAssetOpener' : 'createOpener'
   const module = emitSchema({
     file: fileName,
     content,
@@ -77,15 +74,17 @@ export function transformSource(
     imports: [
       genImport('unffi', ['dlopen']),
       genImport('unffi/types', ['t', 'defineSchema']),
-      genImport('unffi/binding', [factory]),
+      genImport('unffi/binding', ['bindModule']),
       ...(asset?.embedded ? [genImport(asset.path, 'binary', { attributes: { type: 'file' } })] : []),
     ],
     schemaName: 'schema',
+    named: true,
     argument: (type) => argument(type, typed, platform),
     opener: (origin) => {
-      const args = ['schema', 'dlopen', origin]
-      if (bundled) args.push(asset?.embedded ? 'binary' : genString(asset?.path ?? ''), 'import.meta.url')
-      return `export const open = ${factory}(${args.join(', ')})`
+      const path = asset?.embedded
+        ? 'binary'
+        : genString(asset?.path ?? './' + encodeURIComponent(basename(fileName, extname(fileName))))
+      return `const symbols = await bindModule(schema, dlopen, ${origin}, ${path}, import.meta.url)`
     },
   })
   return Object.assign(module, { diagnostics: parsed.diagnostics })

@@ -31,9 +31,7 @@ try {
         noEmit: true,
         types: [],
       },
-      contentMappers: [
-        { package: 'unffi', options: { compile: true, includeDirs: ['include'], defines: { MATH: 1 } } },
-      ],
+      contentMappers: [{ package: 'unffi', options: { includeDirs: ['include'], defines: { MATH: 1 } } }],
       files: ['main.ts'],
     }),
   )
@@ -47,29 +45,24 @@ try {
   )
   write(
     'main.ts',
-    `import { open, schema } from './math.h' with { type: 'ffi' }
-import { schema as c } from './source.c' with {type:'ffi'}
-import { schema as cpp } from './cpp.hpp' with {type:'ffi'}
-using lib=open()
-await using second=await open('./math')
-second.symbols.scale(new Float64Array(2),2)
+    `import { add, scale } from './math.h' with { type: 'ffi' }
+import * as c from './source.c' with {type:'ffi'}
+import { api_count } from './cpp.hpp' with {type:'ffi'}
+scale(new Float64Array(2),2)
 // @ts-expect-error A double pointer requires 64-bit elements.
-second.symbols.scale(new Float32Array(2),2)
-const result:number = lib.symbols.add(1,2)
-schema.add
-c.twice
-const argc:0 = cpp.api_count.args.length
+scale(new Float32Array(2),2)
+const result:number = add(c.twice(1),api_count())
 // @ts-expect-error Native arguments retain their types.
-lib.symbols.add('bad',2)
+add('bad',2)
 // @ts-expect-error Only declared functions are available.
-schema.unknown`,
+c.unknown`,
   )
   const valid = check()
   assert.equal(valid.status, 0, valid.log)
   write(
     'main.ts',
-    `import {schema} from './math.h' with {type:'ffi'}
-const ok:number = schema.ready.args.length
+    `import * as schema from './math.h' with {type:'ffi'}
+const ok:number = schema.ready(1)
 // @ts-expect-error The recovered schema must still reject missing names.
 schema.invalid`,
   )

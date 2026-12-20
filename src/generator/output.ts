@@ -3,6 +3,13 @@ import { genObjectFromRaw, genObjectFromValues, genObjectKey, wrapInDelimiters }
 import { basename } from 'node:path'
 import type { AbiType, BindingDeclaration } from './ir.js'
 
+// Strict module bindings and names used by the generated imports.
+const reserved = new Set(
+  'arguments eval await break case catch class const continue debugger default delete do else enum export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield binary bindModule defineSchema dlopen schema symbols t'.split(
+    ' ',
+  ),
+)
+
 type Mapping = [
   virtualStart: number,
   virtualLength: number,
@@ -16,6 +23,7 @@ interface ModuleOptions {
   content: string
   declarations: readonly BindingDeclaration[]
   imports: string[]
+  named?: boolean
   schemaName: string
   argument?: (type: AbiType) => string
   opener: (origin: string) => string
@@ -50,6 +58,7 @@ export function emitSchema({
   content,
   declarations,
   imports,
+  named,
   schemaName,
   argument = (type) => type.tExpression,
   opener,
@@ -66,7 +75,8 @@ export function emitSchema({
     originalColumn: number
     lines: number
   }[] = []
-  const prefix = [...imports, `export const ${schemaName} = defineSchema(`].join('\n')
+  const exports: { name: string; mapping?: Mapping }[] = []
+  const prefix = [...imports, `${named ? '' : 'export '}const ${schemaName} = defineSchema(`].join('\n')
   // Knitwork opens a non-empty object with "{\n" and joins properties with ",\n".
   let start = prefix.length + 2
   let line = prefix.split('\n').length
@@ -92,13 +102,26 @@ export function emitSchema({
         lines,
       })
     }
+    if (named) exports.push({ name: fn.name, ...(source && { mapping: mappings[mappings.length - 1]! }) })
     positions.push(source ? `${source.line + 1}:${source.column + 1}` : '')
     rows.push(row)
     start += row.length + 2
     line += lines
   }
   const origin = genObjectFromValues({ file: basename(file), positions: positions.join(',') })
-  const text = prefix + wrapInDelimiters(rows) + ')\n' + opener(origin) + '\n'
+  let text = prefix + wrapInDelimiters(rows) + ')\n' + opener(origin) + '\n'
+  for (const [i, { name, mapping }] of exports.entries()) {
+    const alias = reserved.has(name) || name.startsWith('$ffi')
+    const local = alias ? `$ffi${i}` : name
+    const prefix = alias ? 'const ' : 'export const '
+    if (mapping) {
+      mapping[0] = text.length + prefix.length
+      mapping[1] = local.length
+      if (alias) mapping[4] = 1
+    }
+    text += `${prefix}${local} = symbols.${name}\n`
+    if (alias) text += `export { ${local} as ${name} }\n`
+  }
   return {
     text,
     mappings,

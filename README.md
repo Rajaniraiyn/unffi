@@ -18,10 +18,9 @@ bun add unffi
 Use `with { type: 'ffi' }` for local bindings. Install `unplugin` as a dev dependency for builds.
 
 ```ts
-import { open } from './math.c' with { type: 'ffi' }
+import { add } from './math.c' with { type: 'ffi' }
 
-using math = open()
-console.log(math.symbols.add(20, 22))
+console.log(add(20, 22))
 ```
 
 Pass `plugins: [bun({ compile: true })]` to `Bun.build` with `bun` from
@@ -30,7 +29,7 @@ Zig, import a matching C header beside the implementation. See the
 [build and editor guide](https://unffi.rajaniraiyn.dev/docs/binding-generation)
 for TypeScript 7.1 content mappers and Bun, esbuild and Rollup examples.
 
-To load a prebuilt library, use `open('./math')` with `bun --preload unffi/register main.ts`
+For prebuilt code, place `math.so`, `math.dylib` or `math.dll` beside `math.c` and run `bun --preload unffi/register main.ts`
 or `node --import unffi/register main.ts` on Node 26. Both loaders need Zig or Clang on PATH.
 Set `ZIG` to use Zig explicitly. Its bundled Clang frontend also handles editor snapshots.
 Manual schemas, system bindings and prebuilt bundles need neither compiler.

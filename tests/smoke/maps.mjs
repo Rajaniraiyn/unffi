@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { suffix } from 'bun:ffi'
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { inlineSource, transformSource } from 'unffi/generator'
 
@@ -23,8 +24,8 @@ try {
   const result = spawnSync('node', ['--enable-source-maps', test], { encoding: 'utf8' })
   assert.equal(result.status, 1)
   assert.match(result.stderr, /math\.h:2:16/)
-  const { open } = await import(file)
-  assert.throws(() => open('./.fixtures/math'), /math\.h:2:16: .*missing/)
+  copyFileSync('.fixtures/math.' + suffix, resolve(dir, 'math.' + suffix))
+  await assert.rejects(import(file), /math\.h:2:16: .*missing/)
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }
