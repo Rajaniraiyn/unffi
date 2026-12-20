@@ -1,4 +1,4 @@
 {
   "title": "Guides",
-  "pages": ["callbacks", "structs", "async"]
+  "pages": ["lifecycle", "callbacks", "structs", "async", "plugins"]
 }

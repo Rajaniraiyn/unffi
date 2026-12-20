@@ -18,7 +18,7 @@ void on_event(EventHandler handler) {
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./events.dylib', {
+await using lib = await dlopen('./events.dylib', {
   on_event: { args: [t.fn([t.i32], t.void)], returns: t.void },
 })
 
@@ -33,7 +33,7 @@ The `eventId` parameter is inferred as `number` from `t.i32` in the callback sig
 ## Sorting with a comparator
 
 ```ts
-const lib = await dlopen('./libc.dylib', {
+await using lib = await dlopen('./libc.dylib', {
   qsort: {
     args: [t.buffer, t.i32, t.i32, t.fn([t.pointer, t.pointer], t.i32)],
     returns: t.void,
@@ -60,7 +60,7 @@ void set_logger(LogFn fn);
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./logger.dylib', {
+await using lib = await dlopen('./logger.dylib', {
   set_logger: {
     args: [t.fn([t.cstring], t.void)],
     returns: t.void,

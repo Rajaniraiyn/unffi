@@ -1,12 +1,16 @@
 {
   "title": "UnFFI",
   "pages": [
+    "---Start---",
+    "index",
     "getting-started",
+    "examples",
     "agents",
-    "schema",
+    "---Bindings---",
     "system-libraries",
     "binding-generation",
-    "examples",
+    "schema",
+    "---Reference---",
     "runtimes",
     "guides",
     "tutorials"

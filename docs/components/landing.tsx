@@ -1,15 +1,10 @@
 'use client'
 import { useState } from 'react'
-import { Check, Copy, Search, Terminal } from 'lucide-react'
+import { Check, Copy, Search } from 'lucide-react'
 import Link from 'next/link'
 import bindings from '@/lib/bindings.generated.json'
 
 const platforms = { linux: 'Linux', macos: 'macOS', windows: 'Windows' } as const
-const examples = [
-  { os: 'linux', library: 'libm', open: 'openLibm', call: 'hypot(3, 4)', result: 5 },
-  { os: 'macos', library: 'libSystem', open: 'openLibSystem', call: "strlen('hello')", result: '5n' },
-  { os: 'windows', library: 'kernel32', open: 'openKernel32', call: "lstrlenA('hello')", result: 5 },
-] as const
 const installs = {
   bun: 'bun add unffi',
   npm: 'npm install unffi',
@@ -55,55 +50,12 @@ export function Install() {
   )
 }
 
-export function Example() {
-  const [example, setExample] = useState<(typeof examples)[number]>(examples[0])
-  const { os, library, open, call, result } = example
-  const moduleName = 'unffi/' + os + '/' + library
-  const code = `import { ${open} } from '${moduleName}'
-
-await using lib = await ${open}()
-const value = lib.symbols.${call}
-
-console.log(value)`
-  return (
-    <div className="sample">
-      <div className="sample-tabs" role="group" aria-label="Example platform">
-        {examples.map((item) => (
-          <button type="button" key={item.os} aria-pressed={os === item.os} onClick={() => setExample(item)}>
-            {platforms[item.os]}
-          </button>
-        ))}
-        <CopyButton text={code} label="Copy TypeScript example" />
-      </div>
-      <pre tabIndex={0}>
-        <code>
-          <b>import</b>
-          {' { '}
-          <i>{open}</i>
-          {' } '}
-          <b>from</b>
-          {'\n  '}
-          <strong>'{moduleName}'</strong>
-          {'\n\n'}
-          <b>await using</b>
-          {' lib = '}
-          <b>await</b> <i>{open}</i>
-          {'()\n'}
-          <b>const</b>
-          {' value = lib.symbols.'}
-          <i>{call}</i>
-          {'\n\n'}
-          console.<i>log</i>(value)
-        </code>
-      </pre>
-      <div className="output">
-        <Terminal size={16} /> Output <code aria-live="polite">{result}</code>
-        <span>TypeScript</span>
-      </div>
-    </div>
-  )
-}
-
+const catalog = bindings.map((binding) => ({
+  ...binding,
+  search: [binding.name, binding.library, binding.platform, binding.result, ...binding.args]
+    .join(' ')
+    .toLowerCase(),
+}))
 const unique = new Set(bindings.map((b) => b.name)).size
 const libraries = [...new Set(bindings.map((b) => b.library))].sort()
 const pageSize = 8
@@ -114,13 +66,11 @@ export function BindingBrowser() {
   const [library, setLibrary] = useState('')
   const [limit, setLimit] = useState(pageSize)
   const terms = query.trim().toLowerCase().split(/\s+/)
-  const rows = bindings.filter(
+  const rows = catalog.filter(
     (b) =>
       (!platform || b.platform === platform) &&
       (!library || b.library === library) &&
-      terms.every((term) =>
-        [b.name, b.library, b.platform, b.result, ...b.args].join(' ').toLowerCase().includes(term),
-      ),
+      terms.every((term) => b.search.includes(term)),
   )
   function reset() {
     setQuery('')
@@ -131,8 +81,7 @@ export function BindingBrowser() {
   return (
     <>
       <p>
-        {unique} functions across {libraries.length} libraries. Copy an import to use a binding in your
-        project.
+        {unique} functions in {libraries.length} libraries on Linux, macOS and Windows.
       </p>
       <div className="filters">
         <label>
@@ -141,7 +90,7 @@ export function BindingBrowser() {
             type="search"
             value={query}
             aria-label="Search bindings"
-            placeholder="Search functions, libraries or types"
+            placeholder="Search by name, library or type"
             onChange={(e) => {
               setQuery(e.target.value)
               setLimit(pageSize)
@@ -182,39 +131,47 @@ export function BindingBrowser() {
             ))}
         </select>
       </div>
-      <div className="binding-table">
-        <div className="binding-row table-head">
-          <span>Function</span>
-          <span>Library</span>
-          <span>Platform</span>
-          <span />
+      <div className="binding-table" role="table" aria-label="System bindings">
+        <div className="binding-row table-head" role="row">
+          <span role="columnheader">Function</span>
+          <span role="columnheader">Library</span>
+          <span role="columnheader">Platform</span>
+          <span role="columnheader" className="sr-only">
+            Import
+          </span>
         </div>
         {rows.slice(0, limit).map((b) => {
           const path = 'unffi/' + b.platform + '/' + b.library
           const snippet = `import { ${b.opener} } from '${path}'\n\nawait using lib = await ${b.opener}()\nconst { ${b.name} } = lib.symbols`
           return (
-            <div className="binding-row" key={path + '/' + b.name}>
-              <code>
+            <div className="binding-row" role="row" key={path + '/' + b.name}>
+              <code role="cell">
                 <b>{b.name}</b>({b.args.join(', ')}) → {b.result}
               </code>
-              <Link href={'/docs/system-libraries/' + b.platform}>{b.library}</Link>
-              <span>{platforms[b.platform as keyof typeof platforms]}</span>
-              <CopyButton text={snippet} label={'Copy import for ' + b.name} />
+              <div role="cell">
+                <Link href={'/docs/system-libraries/' + b.platform}>{b.library}</Link>
+              </div>
+              <span role="cell">{platforms[b.platform as keyof typeof platforms]}</span>
+              <div role="cell">
+                <CopyButton text={snippet} label={'Copy import for ' + b.name} />
+              </div>
             </div>
           )
         })}
         {!rows.length && (
-          <div className="no-results">
-            No matching bindings.{' '}
-            <button type="button" onClick={reset}>
-              Clear filters
-            </button>
+          <div className="no-results" role="row">
+            <div role="cell" aria-colspan={4}>
+              No matching bindings.{' '}
+              <button type="button" onClick={reset}>
+                Clear filters
+              </button>
+            </div>
           </div>
         )}
       </div>
       <div className="results">
         <span aria-live="polite">
-          {Math.min(limit, rows.length)} of {rows.length} platform bindings
+          {Math.min(limit, rows.length)} of {rows.length} bindings
         </span>
         {limit < rows.length && (
           <button type="button" onClick={() => setLimit(limit + pageSize)}>

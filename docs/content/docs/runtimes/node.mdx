@@ -1,9 +1,9 @@
 ---
-title: Node.js (native)
+title: Node.js
 description: Load shared libraries with experimental node:ffi.
 ---
 
-On Node 26.3 and later, unffi detects [experimental native FFI](https://nodejs.org/api/ffi.html) automatically. If the module is disabled or unavailable, unffi loads Koffi on demand. A schema with Koffi-specific types also uses Koffi for the whole library.
+On Node 26.3 and later, UnFFI detects [experimental native FFI](https://nodejs.org/api/ffi.html) automatically. If the module is disabled or unavailable, UnFFI loads Koffi on demand. A schema with Koffi-specific types also uses Koffi for the whole library.
 
 ```sh
 node main.mjs
@@ -14,7 +14,7 @@ node main.mjs
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./libmath.dylib', {
+await using lib = await dlopen('./libmath.dylib', {
   add: { args: [t.i32, t.i32], returns: t.i32 },
   sqrt: { args: [t.f64], returns: t.f64 },
 })
@@ -25,25 +25,10 @@ const root = lib.symbols.sqrt(2.0)
 //    ^?
 ```
 
-## Feature parity
+## Native calls
 
-The native backend supports the following features.
+- Use [scalar types](/docs/schema#primitives) for integers, floats and booleans. Keep 64-bit integers as `bigint`.
+- Pass a string with `t.cstring`, a typed array with `t.buffer` or a callback with [`t.fn`](/docs/guides/callbacks).
+- `async: true` returns a promise. The native call still runs on the JavaScript thread.
 
-- **Primitives**: `t.i8`–`t.i64`, `t.u8`–`t.u64`, `t.f32`, `t.f64`
-- **Bool**: `t.bool` (returned as `boolean`)
-- **CString**: `t.cstring` (auto-encodes input string, decodes output)
-- **Buffer**: `t.buffer` for zero-copy TypedArray arguments
-- **Callbacks**: `t.fn(args, returns)` for function pointers
-- **Async**: `async: true` returns a promise. The native call still runs on the JavaScript thread.
-
-## Type compatibility
-
-Both Node backends return `bigint` for `t.i64` and `t.u64`. Keep the result as a bigint to preserve the entire 64-bit range.
-
-## `t` namespace
-
-The `t` object on Node exports the same `KoffiT` interface for both backends, so your schema works unchanged whether native `node:ffi` or koffi is active.
-
-## Koffi features
-
-Some koffi-specific features (`t.koffi.struct`, `t.koffi.out`, opaque handles, wide strings) are only available via the koffi adapter. See the [koffi runtime docs](./koffi) for details.
+Use [Koffi](/docs/runtimes/koffi) for structs, output parameters, opaque handles and wide strings.

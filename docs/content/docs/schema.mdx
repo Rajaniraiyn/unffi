@@ -1,16 +1,14 @@
 ---
 title: Schema & types
-description: How to describe native symbols and what TypeScript infers from your schema.
+description: Match the arguments and return type of each function to its C declaration.
 ---
 
-TypeScript uses the schema passed to `dlopen` to infer each function signature. Match it to the native header before calling a symbol.
-
-Hover the identifiers to see what TypeScript knows:
+Pass the schema to `dlopen` to infer the types of `lib.symbols`.
 
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./math.dylib', {
+await using lib = await dlopen('./math.dylib', {
   add: { args: [t.i32, t.i32], returns: t.i32 },
   greet: { args: [t.cstring], returns: t.cstring },
 })
@@ -21,8 +19,6 @@ const sum = lib.symbols.add(2, 3)
 const hello = lib.symbols.greet('world')
 //    ^?
 ```
-
-`sum` is `number`, `hello` is `string`. TypeScript derives this from `t.i32` and `t.cstring` in the schema alone.
 
 ## What types are
 
@@ -110,7 +106,7 @@ type Sym = SymbolDef
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./sort.dylib', {
+await using lib = await dlopen('./sort.dylib', {
   sort: {
     args: [t.buffer, t.i32, t.fn([t.i64, t.i64], t.i32)],
     returns: t.void,
@@ -130,7 +126,7 @@ The comparator's `a` and `b` are typed as `bigint` because they correspond to `t
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./codec.dylib', {
+await using lib = await dlopen('./codec.dylib', {
   compress: { args: [t.buffer, t.i32], returns: t.i32, async: true },
   fast: { args: [t.i32, t.i32], returns: t.i32 },
 })
