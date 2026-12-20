@@ -1,3 +1,4 @@
+import { library } from '../library.js'
 import { CallbackRegistry } from './callbacks.js'
 import { createRequire } from 'node:module'
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -228,74 +229,75 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
   const symbols: Record<string, (...args: unknown[]) => unknown> = {}
   const callbacks = new CallbackRegistry<CallbackHandle>()
 
-  for (const [name, def] of Object.entries(schema)) {
-    // Per-callback proto-pointer types, indexed by arg position.
-    const callbackDefs: CallbackDef[] = []
+  const unload = () => {
+    const maybeLib = lib as unknown as { unload?: () => void }
+    maybeLib.unload?.()
+  }
+  try {
+    for (const [name, def] of Object.entries(schema)) {
+      // Per-callback proto-pointer types, indexed by arg position.
+      let callbackDefs: CallbackDef[] | undefined
 
-    const argTypes: KoffiTypeSpec[] = def.args.map((a: CType<unknown>, i: number) => {
-      if (a.kind === 'function') {
-        const cb = a as CCallback<readonly CType<unknown>[], CType<unknown>>
-        const ptr = callbackType(cb)
-        callbackDefs.push({ i, cb, ptr })
-        return ptr
+      const argTypes: KoffiTypeSpec[] = def.args.map((a: CType<unknown>, i: number) => {
+        if (a.kind === 'function') {
+          const cb = a as CCallback<readonly CType<unknown>[], CType<unknown>>
+          const ptr = callbackType(cb)
+          callbackDefs ??= []
+          callbackDefs.push({ i, cb, ptr })
+          return ptr
+        }
+        return getKoffiType(a)
+      })
+
+      const retType = getKoffiType(def.returns)
+      const fn = lib.func(name, retType, argTypes)
+      const returns = def.returns as CType<unknown>
+
+      const defs = callbackDefs
+      if (!defs) {
+        symbols[name] = def.async
+          ? (...callArgs: unknown[]) =>
+              new Promise<unknown>((resolve, reject) =>
+                fn.async(...callArgs, (err: Error | null, result: unknown) =>
+                  err ? reject(err) : resolve(normalizeReturnValue(returns, result)),
+                ),
+              )
+          : shouldNormalizeBigIntReturn(returns)
+            ? (...callArgs: unknown[]) => normalizeReturnValue(returns, fn(...callArgs))
+            : fn
+        continue
       }
-      return getKoffiType(a)
-    })
 
-    const retType = getKoffiType(def.returns)
-    const fn = lib.func(name, retType, argTypes)
-    const returns = def.returns as CType<unknown>
-
-    if (callbackDefs.length === 0) {
       symbols[name] = def.async
-        ? (...callArgs: unknown[]) =>
-            new Promise<unknown>((resolve, reject) =>
-              fn.async(...callArgs, (err: Error | null, result: unknown) =>
+        ? (...callArgs: unknown[]) => {
+            const wrapped = wrapCallbacks(callArgs, defs, callbacks)
+            return new Promise<unknown>((resolve, reject) =>
+              fn.async(...wrapped, (err: Error | null, result: unknown) =>
                 err ? reject(err) : resolve(normalizeReturnValue(returns, result)),
               ),
             )
-        : shouldNormalizeBigIntReturn(returns)
-          ? (...callArgs: unknown[]) => normalizeReturnValue(returns, fn(...callArgs))
-          : fn
-      continue
+          }
+        : (...callArgs: unknown[]) =>
+            normalizeReturnValue(returns, fn(...wrapCallbacks(callArgs, defs, callbacks)))
     }
+  } catch (error) {
+    unload()
+    throw error
+  }
 
-    symbols[name] = def.async
-      ? (...callArgs: unknown[]) => {
-          const wrapped = wrapCallbacks(callArgs, callbackDefs, callbacks)
-          return new Promise<unknown>((resolve, reject) =>
-            fn.async(...wrapped, (err: Error | null, result: unknown) =>
-              err ? reject(err) : resolve(normalizeReturnValue(returns, result)),
-            ),
-          )
+  return library<S>(symbols, () => {
+    try {
+      callbacks.close((reg) => {
+        try {
+          getKoffi().unregister(reg)
+        } catch {
+          /* already gone */
         }
-      : (...callArgs: unknown[]) =>
-          normalizeReturnValue(returns, fn(...wrapCallbacks(callArgs, callbackDefs, callbacks)))
-  }
-
-  let closed = false
-  function close() {
-    if (closed) return // idempotent: safe to call after `using` already disposed
-    closed = true
-    callbacks.close((reg) => {
-      try {
-        getKoffi().unregister(reg)
-      } catch {
-        /* already gone */
-      }
-    })
-    const maybeLib = lib as unknown as { unload?: () => void }
-    if (typeof maybeLib.unload === 'function') maybeLib.unload()
-  }
-
-  return {
-    symbols: symbols as InferLibrary<S>['symbols'],
-    close,
-    [Symbol.dispose]: close,
-    [Symbol.asyncDispose]() {
-      return Promise.resolve(close())
-    },
-  }
+      })
+    } finally {
+      unload()
+    }
+  })
 }
 
 function wrapCallbacks(
@@ -303,7 +305,6 @@ function wrapCallbacks(
   defs: CallbackDef[],
   callbacks: CallbackRegistry<CallbackHandle>,
 ): unknown[] {
-  if (defs.length === 0) return args
   const wrapped = args
   for (const { i, cb, ptr } of defs) {
     const userFn = args[i] as (...a: unknown[]) => unknown

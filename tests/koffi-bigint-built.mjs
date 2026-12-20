@@ -17,5 +17,5 @@ try {
   assert.equal(typeof i64, 'bigint')
   assert.equal(i64, 7n)
 } finally {
-  lib.close()
+  lib[Symbol.dispose]()
 }

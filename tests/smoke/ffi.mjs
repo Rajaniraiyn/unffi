@@ -50,8 +50,8 @@ assert.strictEqual(received, 'hello')
 const pending = lib.symbols.identity_i32(42)
 assert.ok(pending instanceof Promise)
 assert.equal(await pending, 42)
-lib2.close()
-lib.close()
+lib2[Symbol.dispose]()
+lib[Symbol.dispose]()
 
 if (t.koffi) {
   const wide = dlopen(resolve('.fixtures/math'), {
@@ -60,7 +60,7 @@ if (t.koffi) {
   try {
     assert.equal(wide.symbols.first_utf16('Ω'), 0x03a9)
   } finally {
-    wide.close()
+    wide[Symbol.dispose]()
   }
 }
 console.log('OK')

@@ -75,11 +75,11 @@ lib.symbols.set_logger((message) => {
 
 ## Callback lifetime
 
-The callback trampoline is tied to the library. It stays alive until `lib.close()` is called.
+The callback trampoline is tied to the library. It stays alive until the library is disposed.
 
 <Callout type="warn">
   If the native library may invoke a callback after the library is closed (e.g. a detached thread), you need
-  to ensure `lib.close()` only happens after all callbacks have returned.
+  to wait for every callback to return before leaving the `using` block.
 </Callout>
 
 ## Multiple callbacks
@@ -87,7 +87,7 @@ The callback trampoline is tied to the library. It stays alive until `lib.close(
 Within one library, passing the same JS function and the same `t.fn` token reuses a registration. Each new closure gets a separate registration that remains alive until you close the library. Reuse a named function in hot loops.
 
 ```ts
-// Each call registers a new handler. Both stay alive until lib.close().
+// Each call registers a new handler. Both stay alive until disposal.
 lib.symbols.set_logger((msg) => console.log('first:', msg))
 lib.symbols.set_logger((msg) => console.log('second:', msg))
 ```

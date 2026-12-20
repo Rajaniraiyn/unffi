@@ -97,7 +97,7 @@ if (target === 'windows') {
   try {
     assert.ok(winmm.symbols.timeGetTime() >= 0)
   } finally {
-    winmm.close()
+    winmm[Symbol.dispose]()
   }
   const kernel32 = await openKernel32()
   try {
@@ -154,7 +154,7 @@ if (target === 'linux' || target === 'macos') {
     assert.equal(outputSize[0], inputSize)
     assert.deepEqual(output, bytes)
   } finally {
-    zlib.close()
+    zlib[Symbol.dispose]()
   }
 
   const sqlite = await platform.openSQLite3()
@@ -165,7 +165,7 @@ if (target === 'linux' || target === 'macos') {
     assert.equal(sqlite.symbols.sqlite3_stricmp('Foo', 'foo'), 0)
     assert.equal(typeof sqlite.symbols.sqlite3_memory_used(), 'bigint')
   } finally {
-    sqlite.close()
+    sqlite[Symbol.dispose]()
   }
 }
 console.log(`OK ${target}`)
