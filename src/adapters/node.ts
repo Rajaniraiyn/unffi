@@ -69,7 +69,7 @@ function nativeDlopen<const S extends SymbolsSchema>(
 ): InferLibrary<S> {
   const entries = Object.entries(schema)
   const ffiSchema: Record<string, NodeFFISignature> = {}
-  const callbackDefs: Record<string, CallbackDef[]> = Object.create(null)
+  let callbackDefs: Record<string, CallbackDef[]> | undefined
 
   for (const [name, def] of entries) {
     ffiSchema[name] = {
@@ -79,6 +79,7 @@ function nativeDlopen<const S extends SymbolsSchema>(
     for (let i = 0; i < def.args.length; i++) {
       const type = def.args[i]!
       if (type.kind === 'function') {
+        callbackDefs ??= Object.create(null) as Record<string, CallbackDef[]>
         const defs = (callbackDefs[name] ??= [])
         defs.push({ i, cb: type as CallbackDef['cb'] })
       }
@@ -86,16 +87,20 @@ function nativeDlopen<const S extends SymbolsSchema>(
   }
 
   const { lib, functions } = ffi.dlopen(path, ffiSchema)
-  const callbacks = new CallbackRegistry<bigint>()
-  const symbols: Record<string, (...args: unknown[]) => unknown> = {}
+  let callbacks: CallbackRegistry<bigint> | undefined
+  let symbols: Record<string, (...args: unknown[]) => unknown> | undefined
 
   for (const [name, def] of entries) {
     const rawFn = functions[name]
     if (!rawFn) throw new Error(`[unffi/node] symbol "${name}" not found in ${path}`)
-    const cbs = callbackDefs[name]
+    const cbs = callbackDefs?.[name]
     const returnsCstring = def.returns.kind === 'cstring'
     const returnsBool = def.returns.kind === 'bool'
     const needsWrap = returnsCstring || returnsBool
+
+    if (!cbs && !needsWrap && !def.async) continue
+    symbols ??= { ...functions }
+    if (cbs) callbacks ??= new CallbackRegistry<bigint>()
 
     function convertResult(r: unknown): unknown {
       if (returnsCstring) return decodeCString(ffi, r as bigint)
@@ -106,14 +111,14 @@ function nativeDlopen<const S extends SymbolsSchema>(
     const invoke =
       cbs || needsWrap
         ? (...args: unknown[]) =>
-            convertResult(rawFn(...(cbs ? wrapCallbacks(ffi, lib, args, cbs, callbacks) : args)))
+            convertResult(rawFn(...(cbs ? wrapCallbacks(ffi, lib, args, cbs, callbacks!) : args)))
         : rawFn
     symbols[name] = def.async ? (...args: unknown[]) => Promise.resolve().then(() => invoke(...args)) : invoke
   }
 
-  return library<S>(symbols, () => {
+  return library<S>(symbols ?? functions, () => {
     try {
-      callbacks.close((handle) => lib.unregisterCallback(handle))
+      callbacks?.close((handle) => lib.unregisterCallback(handle))
     } finally {
       lib.close()
     }

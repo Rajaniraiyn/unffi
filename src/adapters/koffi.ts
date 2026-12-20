@@ -227,7 +227,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
   const resolvedPath = resolveLibraryPathSync(path)
   const lib = getKoffi().load(resolvedPath)
   const symbols: Record<string, (...args: unknown[]) => unknown> = {}
-  const callbacks = new CallbackRegistry<CallbackHandle>()
+  let callbacks: CallbackRegistry<CallbackHandle> | undefined
 
   const unload = () => {
     const maybeLib = lib as unknown as { unload?: () => void }
@@ -268,9 +268,10 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
         continue
       }
 
+      const registry = (callbacks ??= new CallbackRegistry<CallbackHandle>())
       symbols[name] = def.async
         ? (...callArgs: unknown[]) => {
-            const wrapped = wrapCallbacks(callArgs, defs, callbacks)
+            const wrapped = wrapCallbacks(callArgs, defs, registry)
             return new Promise<unknown>((resolve, reject) =>
               fn.async(...wrapped, (err: Error | null, result: unknown) =>
                 err ? reject(err) : resolve(normalizeReturnValue(returns, result)),
@@ -278,7 +279,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
             )
           }
         : (...callArgs: unknown[]) =>
-            normalizeReturnValue(returns, fn(...wrapCallbacks(callArgs, defs, callbacks)))
+            normalizeReturnValue(returns, fn(...wrapCallbacks(callArgs, defs, registry)))
     }
   } catch (error) {
     unload()
@@ -287,7 +288,7 @@ export function dlopen<const S extends SymbolsSchema>(path: string, schema: S): 
 
   return library<S>(symbols, () => {
     try {
-      callbacks.close((reg) => {
+      callbacks?.close((reg) => {
         try {
           getKoffi().unregister(reg)
         } catch {

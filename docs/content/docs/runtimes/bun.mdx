@@ -3,14 +3,14 @@ title: Bun
 description: Call native functions and pass buffers with bun:ffi.
 ---
 
-UnFFI passes simple synchronous calls through to `bun:ffi`. Bun 1.5 also handles UTF-8 strings without a JavaScript encoding step.
+UnFFI requires Bun 1.5 or later. Synchronous schemas without callbacks reuse the native `bun:ffi` symbol table. Bun handles UTF-8 strings directly. Marking a function `async` gives you a promise but can still block the calling thread.
 
 ## Quick start
 
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./libmath.dylib', {
+await using lib = await dlopen('./libmath.dylib', {
   add: { args: [t.i32, t.i32], returns: t.i32 },
   sqrt: { args: [t.f64], returns: t.f64 },
 })
@@ -28,7 +28,7 @@ const root = lib.symbols.sqrt(2.0)
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./counter.dylib', {
+await using lib = await dlopen('./counter.dylib', {
   count: { args: [], returns: t.i64 },
 })
 
@@ -45,7 +45,7 @@ Use `t.buffer` for `TypedArray` arguments. UnFFI passes the backing pointer dire
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./fill.dylib', {
+await using lib = await dlopen('./fill.dylib', {
   fill: { args: [t.buffer, t.i32], returns: t.void },
 })
 
@@ -62,7 +62,7 @@ Pass a JS function directly where `t.fn` is in the schema:
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./sorter.dylib', {
+await using lib = await dlopen('./sorter.dylib', {
   sort: {
     args: [t.buffer, t.i32, t.fn([t.i32, t.i32], t.i32)],
     returns: t.void,
@@ -84,7 +84,7 @@ Mark a symbol `async: true` to receive a promise. Bun can still execute the nati
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./codec.dylib', {
+await using lib = await dlopen('./codec.dylib', {
   encode: { args: [t.buffer, t.i32], returns: t.i32, async: true },
 })
 

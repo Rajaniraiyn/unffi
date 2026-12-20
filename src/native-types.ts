@@ -18,18 +18,21 @@ function word(kind: 'i64' | 'u64'): CType<bigint> {
   } as unknown as CType<bigint>
 }
 
+// The generic view constraint only exists in TypeScript.
+const buffer = c<ArrayBufferView>('buffer')
+
 export const t: CoreT = {
   isize: word('i64'),
   usize: word('u64'),
   bytes: c<Uint8Array>('buffer'),
   utf16: c<Uint16Array>('buffer'),
   view<View extends ArrayBufferView>() {
-    return c<View>('buffer')
+    return buffer as CType<View>
   },
   ...scalars,
   cstring: c<string>('cstring'),
   pointer: c<Ptr | null>('pointer'),
-  buffer: c<ArrayBufferView>('buffer'),
+  buffer,
   fn<const Args extends readonly CType<unknown>[], const Ret extends CType<unknown>>(
     args: Args,
     returns: Ret,

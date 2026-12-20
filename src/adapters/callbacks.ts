@@ -41,7 +41,7 @@ export class CallbackRegistry<Handle> {
 }
 
 // Most signatures require no conversions. Only allocate storage for matches.
-export const noArguments: readonly number[] = []
+const noArguments: readonly number[] = []
 export function indicesOf(types: readonly CType<unknown>[], kind: 'function' | 'cstring'): readonly number[] {
   let indices: number[] | undefined
   for (let i = 0; i < types.length; i++) {
