@@ -48,6 +48,7 @@ lib.symbols.on_greet((msg) => console.log(msg), 'unffi')
 |---------|-------------|-------|
 | Bun | `bun:ffi` | Direct calls for simple signatures |
 | Deno | `Deno.dlopen` | `usize`/`isize` platform types |
+| Browsers and workers | `unffi/wasm` | Bind fixed-width scalar exports from a WebAssembly instance |
 | Node.js | Experimental `node:ffi` (26.3+) or Koffi | Koffi is an optional dependency |
 
 ## How it works
@@ -154,6 +155,7 @@ Mise pins Bun, Node and Deno. On Linux it also installs Clang, SQLite and zlib t
 
 - `mise run test` builds the local fixture in `.fixtures/` and runs Bun and bundler checks.
 - `mise run test:os` tests the current platform on all three runtimes.
+- `mise run test:wasm` compiles and exercises a C module on Linux.
 - `MISE_NODE_VERSION=24 mise run test:node` exercises Koffi on Node 24.
 - `mise run docs` serves the docs. `mise run docs:build` exports the static site.
 
