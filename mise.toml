@@ -4,10 +4,12 @@ bun = "1.5.0"
 node = "26.15.1"
 deno = "2.9.9"
 # macOS uses Xcode's SDK and system dylibs. Windows uses system DLLs.
-"conda:lld" = { version = "23.1.7", os = ["linux"] }
-clang = { version = "23.1.7", os = ["linux"] }
+zig = { version = "0.17.1", os = ["linux"] }
 "conda:libsqlite" = { version = "3.55.0", os = ["linux"] }
 "conda:libzlib" = { version = "1.3.2", os = ["linux"] }
+
+[env]
+ZIG = { value = "zig", os = ["linux"] }
 
 [tasks.deps]
 description = "Install the locked workspace dependencies"
@@ -74,7 +76,7 @@ run = ["bun scripts/bench.mjs", "node scripts/bench.mjs"]
 description = "Compile a freestanding C module on Linux and check its exports"
 depends = ["build", "fixture"]
 run = [
-  "clang --target=wasm32 -nostdlib -O2 -Wl,--no-entry -Wl,--export-all tests/fixtures/wasm.c -o .fixtures/math.wasm",
+  "zig cc -target wasm32-freestanding -nostdlib -O2 -Wl,--no-entry,--export=add,--export=bits,--export=wide,--export=invert,--export=promote tests/fixtures/wasm.c -o .fixtures/math.wasm",
   "bun tests/smoke/wasm.mjs",
   "node tests/smoke/wasm.mjs",
   "deno run --allow-read tests/smoke/wasm.mjs",
@@ -83,5 +85,5 @@ run = [
 [tasks."test:native"]
 description = "Compile C, C++, Rust and Zig into a standalone Bun executable on Linux"
 depends = ["build"]
-tools = { rust = "1.100.1", zig = "0.17.1" }
+tools = { rust = "1.100.1" }
 run = "bun tests/smoke/native-build.mjs"

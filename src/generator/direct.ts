@@ -9,7 +9,7 @@ import { parseHeaderWithClang } from './parser.js'
 export interface SourceOptions extends Partial<Pick<HeaderSource, 'language' | 'defines' | 'includeDirs'>> {
   readonly platform?: BindingPlatform
   readonly clangPath?: string
-  /** Type an opener with a bundled default library. This never executes a compiler in the editor. */
+  /** Type an opener with a bundled default library. Type checking parses declarations without building a library. */
   readonly compile?: boolean
 }
 

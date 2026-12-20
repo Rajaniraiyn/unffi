@@ -9,10 +9,10 @@ Use `unffi/wasm` when you have a WebAssembly module that exports scalar function
 int add(int a, int b) { return a + b; }
 ```
 
-Compile it with Clang and the WebAssembly linker.
+Compile the module with Zig. Export only the functions you call.
 
 ```sh
-clang --target=wasm32 -O2 -nostdlib -Wl,--no-entry -Wl,--export=add math.c -o math.wasm
+zig cc -target wasm32-freestanding -O2 -nostdlib -Wl,--no-entry -Wl,--export=add math.c -o math.wasm
 ```
 
 Serve the file with the `application/wasm` content type for streaming instantiation.

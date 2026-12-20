@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { runCompiler } from './toolchain.js'
 import { dirname, resolve } from 'node:path'
 import type {
   AbiParameter,
@@ -35,13 +35,11 @@ interface ClangNode {
 }
 
 export function parseHeaderWithClang(source: HeaderSource, options: ParseHeaderOptions = {}): ParsedHeader {
-  const clang = options.clangPath ?? 'clang'
   const args = [
     '-x',
     source.language === 'c++' ? 'c++' : 'c',
     '-Xclang',
     '-ast-dump=json',
-    '-fsyntax-only',
     ...formatDefines(source.defines),
     ...(source.includeDirs ?? []).flatMap((dir) => ['-I', dir]),
     ...(options.content === undefined
@@ -49,20 +47,29 @@ export function parseHeaderWithClang(source: HeaderSource, options: ParseHeaderO
       : ['-iquote', dirname(resolve(source.path)), '-']),
   ]
 
-  const result = spawnSync(clang, args, {
-    input: options.content,
-    encoding: 'utf8',
-    maxBuffer: 32 * 1024 * 1024,
-  })
+  const { command, result, viaZig } = runCompiler(
+    { clangPath: options.clangPath, cpp: source.language === 'c++', ast: true },
+    args,
+    {
+      input: options.content,
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    },
+  )
+  // Zig materializes stdin in its cache. Keep editor diagnostics relative to the snapshot.
+  const zigSnapshot = viaZig && options.content !== undefined
   if (result.status !== 0) {
+    const stderr = result.stderr?.trim()
+    const message = zigSnapshot
+      ? stderr?.replace(/^.*[\\/][a-f0-9]+-stdin\.c(?:pp)?(?=:\d+:\d+:)/gm, '<stdin>')
+      : stderr
     return {
       source,
       declarations: [],
       diagnostics: [
         {
           level: 'error',
-          message:
-            result.error?.message || result.stderr?.trim() || `${clang} exited with status ${result.status}`,
+          message: result.error?.message || message || `${command} exited with status ${result.status}`,
           source: source.path,
         },
       ],
@@ -71,7 +78,7 @@ export function parseHeaderWithClang(source: HeaderSource, options: ParseHeaderO
 
   try {
     const ast = JSON.parse(result.stdout) as ClangNode
-    return parseClangAst(source, ast, options.platform)
+    return parseClangAst(source, ast, options.platform, zigSnapshot)
   } catch (error) {
     return {
       source,
@@ -91,6 +98,7 @@ export function parseClangAst(
   source: HeaderSource,
   ast: ClangNode,
   platform: BindingPlatform = 'portable',
+  zigSnapshot = false,
 ): ParsedHeader {
   const declarations: BindingDeclaration[] = []
   const diagnostics: BindingDiagnostic[] = []
@@ -121,7 +129,7 @@ export function parseClangAst(
   }
 
   walk(ast, (node) => {
-    if (!isFromSource(node, sourcePath)) return
+    if (!isFromSource(node, sourcePath, zigSnapshot)) return
 
     if (node.kind === 'FunctionDecl' && node.name && node.type?.qualType) {
       // A source can contain both a prototype and a definition. Local helpers
@@ -188,10 +196,11 @@ function walk(node: ClangNode, visit: (node: ClangNode) => void) {
   for (const child of node.inner ?? []) walk(child, visit)
 }
 
-function isFromSource(node: ClangNode, sourcePath: string): boolean {
+function isFromSource(node: ClangNode, sourcePath: string, zigSnapshot: boolean): boolean {
   if (node.isImplicit || node.loc?.includedFrom) return false
   if (node.loc && !node.loc.file) return node.loc.line !== undefined || node.loc.offset !== undefined
   if (!node.loc?.file) return false
+  if (zigSnapshot && /[\\/][a-f0-9]+-stdin\.c(?:pp)?$/.test(node.loc.file)) return true
   return node.loc.file === '<stdin>' || resolve(node.loc.file) === sourcePath
 }
 

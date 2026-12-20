@@ -5,7 +5,7 @@ description: Generate typed bindings and package native libraries with your app.
 
 ## Build with Bun
 
-Install Clang and the plugin dependencies. Only compile sources you trust.
+Install Zig or Clang, then add the plugin dependencies. Only compile sources you trust.
 
 ```sh
 bun add unffi
@@ -44,7 +44,7 @@ bun build.ts
 
 ## Editor setup
 
-TypeScript 7.1 [content mappers](https://www.typescriptlang.org/docs/handbook/content-mappers/introduction.html) read unsaved code and map symbols back to C declarations. Put Node and Clang on your editor's PATH.
+TypeScript 7.1 [content mappers](https://www.typescriptlang.org/docs/handbook/content-mappers/introduction.html) read unsaved code and map symbols back to C declarations. Put Node and your compiler on the editor's PATH.
 
 ```json title="tsconfig.json"
 {
@@ -88,12 +88,22 @@ Only declarations in the imported file become bindings. Reopen the file after ch
 </Accordion>
 </Accordions>
 
+## Compiler selection
+
+Zig includes the Clang frontend that UnFFI uses for C declarations. You only need one installation.
+
+- To use Zig explicitly, set `ZIG` to its executable path in the build and editor environments.
+- To pin Clang, set `clangPath` in the plugin and mapper options.
+- With neither set, UnFFI tries `clang` and falls back to `zig` if the executable is missing. Syntax errors never trigger a retry.
+
+System bindings, manual schemas and prebuilt bundles need no parser.
+
 ## Source files
 
 | Import                              | Implementation                      | Build tool                  |
 | ----------------------------------- | ----------------------------------- | --------------------------- |
-| `math.c`                            | The imported file                   | Clang                       |
-| `math.cpp`, `math.cc` or `math.cxx` | The imported file with C linkage    | Clang C++ driver            |
+| `math.c`                            | The imported file                   | Zig cc or Clang             |
+| `math.cpp`, `math.cc` or `math.cxx` | The imported file with C linkage    | Zig c++ or Clang++          |
 | `math.h`                            | A single sibling such as `math.rs`  | rustc, edition 2021, cdylib |
 | `math.h`                            | A single sibling such as `math.zig` | zig build-lib -dynamic      |
 
@@ -122,7 +132,7 @@ void scale(double *values, int length) {
 ```
 
 ```sh
-clang -shared -fPIC math.c -o math.so
+zig cc -shared -fPIC math.c -o math.so
 ```
 
 ```ts title="main.ts"
@@ -141,7 +151,7 @@ bun --preload unffi/register main.ts
 node --import unffi/register main.ts
 ```
 
-The loader needs Clang. Bundle ahead of time to deploy without it. Node requires the `ffi` attribute. Some hosts only expose paths, so the plugin also handles local source files by extension.
+The loader needs Zig or Clang. Bundle ahead of time to deploy without a compiler. Node requires the `ffi` attribute. Some hosts only expose paths, so the plugin also handles local source files by extension.
 
 ## Types and ownership
 
