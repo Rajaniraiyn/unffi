@@ -54,7 +54,15 @@ rpc.onRequest(
   'transform',
   ({ projectHandle, fileName, content }: Project & { fileName: string; content: string }): Output => {
     try {
-      const { text, mappings } = transformSource(fileName, content, projects.get(projectHandle))
+      const { text, mappings, diagnostics } = transformSource(
+        fileName,
+        content,
+        projects.get(projectHandle),
+        'editor',
+      )
+      const error = diagnostics.find((item) => item.level === 'error')
+      if (error)
+        return { text, extension: '.ts', mappings, diagnostics: [clangDiagnostic(error.message, content)] }
       return { text, extension: '.ts', mappings }
     } catch (error) {
       return {

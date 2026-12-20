@@ -24,6 +24,8 @@ export interface FunctionBinding {
   readonly name: string
   /** UTF-8 byte offset of the identifier, when reported by Clang. */
   readonly byteOffset?: number
+  /** Byte length of the invocation token for a synthesized identifier. */
+  readonly macroLength?: number
   readonly symbol: string
   readonly returns: AbiType
   readonly args: readonly AbiParameter[]

@@ -49,7 +49,7 @@ export function transformSource(
   fileName: string,
   content: string,
   options: SourceOptions = {},
-  format: 'typescript' | 'javascript' = 'typescript',
+  format: 'typescript' | 'javascript' | 'editor' = 'typescript',
   asset?: { path: string; embedded: boolean },
 ) {
   const { platform, clangPath, compile, language = sourceLanguage(fileName), ...header } = options
@@ -57,16 +57,17 @@ export function transformSource(
     { ...header, path: fileName, language },
     {
       content,
+      recover: format === 'editor',
       ...(platform && { platform }),
       ...(clangPath && { clangPath }),
     },
   )
   const error = parsed.diagnostics.find((d) => d.level === 'error')
-  if (error)
+  if (error && format !== 'editor')
     throw new Error(
       format === 'javascript' ? error.message.replaceAll('<stdin>', () => fileName) : error.message,
     )
-  const typed = format === 'typescript'
+  const typed = format !== 'javascript'
   const bundled = asset !== undefined || (typed && compile)
   const factory = bundled ? 'createAssetOpener' : 'createOpener'
   const module = emitSchema({
