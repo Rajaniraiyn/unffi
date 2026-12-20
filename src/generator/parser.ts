@@ -14,21 +14,31 @@ import { isSupportedCType, mapCType } from './types.js'
 export interface ParseHeaderOptions {
   /** Editor snapshot, including unsaved changes. Clang reads it from stdin. */
   readonly content?: string
+  /** Retain complete declarations while the editor reports syntax errors. */
+  readonly recover?: boolean
   readonly clangPath?: string
   readonly platform?: BindingPlatform
 }
 
+interface Location {
+  readonly file?: string
+  readonly line?: number
+  readonly offset?: number
+  readonly tokLen?: number
+  readonly includedFrom?: unknown
+  readonly isMacroArgExpansion?: boolean
+}
+
 interface ClangNode {
+  readonly isInvalid?: boolean
   readonly storageClass?: string
   readonly mangledName?: string
   readonly isImplicit?: boolean
   readonly kind?: string
   readonly name?: string
-  readonly loc?: {
-    readonly file?: string
-    readonly line?: number
-    readonly offset?: number
-    readonly includedFrom?: unknown
+  readonly loc?: Location & {
+    readonly spellingLoc?: Location
+    readonly expansionLoc?: Location
   }
   readonly type?: { readonly qualType?: string }
   readonly inner?: readonly ClangNode[]
@@ -58,33 +68,31 @@ export function parseHeaderWithClang(source: HeaderSource, options: ParseHeaderO
   )
   // Zig materializes stdin in its cache. Keep editor diagnostics relative to the snapshot.
   const zigSnapshot = viaZig && options.content !== undefined
+  let failure: BindingDiagnostic | undefined
   if (result.status !== 0) {
     const stderr = result.stderr?.trim()
     const message = zigSnapshot
       ? stderr?.replace(/^.*[\\/][a-f0-9]+-stdin\.c(?:pp)?(?=:\d+:\d+:)/gm, '<stdin>')
       : stderr
-    return {
-      source,
-      declarations: [],
-      diagnostics: [
-        {
-          level: 'error',
-          message: result.error?.message || message || `${command} exited with status ${result.status}`,
-          source: source.path,
-        },
-      ],
+    failure = {
+      level: 'error',
+      message: result.error?.message || message || `${command} exited with status ${result.status}`,
+      source: source.path,
     }
+    if (!options.recover || result.status !== 1 || !result.stdout)
+      return { source, declarations: [], diagnostics: [failure] }
   }
 
   try {
     const ast = JSON.parse(result.stdout) as ClangNode
-    return parseClangAst(source, ast, options.platform, zigSnapshot)
+    const parsed = parseClangAst(source, ast, options.platform, zigSnapshot)
+    return failure ? { ...parsed, diagnostics: [failure, ...parsed.diagnostics] } : parsed
   } catch (error) {
     return {
       source,
       declarations: [],
       diagnostics: [
-        {
+        failure ?? {
           level: 'error',
           message: `Failed to parse clang JSON AST: ${error instanceof Error ? error.message : String(error)}`,
           source: source.path,
@@ -105,7 +113,7 @@ export function parseClangAst(
   const sourcePath = resolve(source.path)
   const seen = new Set<string>()
 
-  const aliases = new Map<string, AbiType>()
+  let aliases = new Map<string, AbiType>()
   function resolveType(source: string): AbiType {
     const known = mapCType(source, { platform })
     if (known.kind !== 'opaque') return known
@@ -128,7 +136,26 @@ export function parseClangAst(
     }
   }
 
-  walk(ast, (node) => {
+  function visit(node: ClangNode) {
+    if (node.isInvalid) return
+    if (
+      node.kind === 'TranslationUnitDecl' ||
+      node.kind === 'LinkageSpecDecl' ||
+      node.kind === 'ExportDecl'
+    ) {
+      node.inner?.forEach(visit)
+      return
+    }
+    // Function bodies and class members cannot add exports to this scope.
+    // A namespace can contain C exports, but its aliases must stay local.
+    if (node.kind === 'NamespaceDecl') {
+      const outer = aliases
+      aliases = new Map(outer)
+      node.inner?.forEach(visit)
+      aliases = outer
+      return
+    }
+
     if (!isFromSource(node, sourcePath, zigSnapshot)) return
 
     if (node.kind === 'FunctionDecl' && node.name && node.type?.qualType) {
@@ -163,10 +190,18 @@ export function parseClangAst(
         return
       }
 
+      // An argument may spell the exported name literally. Token pasting
+      // instead synthesizes an identifier with no editable spelling.
+      const expansion = node.loc?.expansionLoc
+      const spelling = node.loc?.spellingLoc
+      const literal =
+        expansion?.isMacroArgExpansion && spelling?.file !== '<scratch space>' && !spelling?.includedFrom
+      const location = literal ? spelling : (expansion ?? node.loc)
       seen.add(node.name)
       declarations.push({
         kind: 'function',
-        ...(node.loc?.offset !== undefined && { byteOffset: node.loc.offset }),
+        ...(location?.offset !== undefined && { byteOffset: location.offset }),
+        ...(expansion?.tokLen && !literal ? { macroLength: expansion.tokLen } : {}),
         name: node.name,
         symbol: node.name,
         returns,
@@ -176,7 +211,7 @@ export function parseClangAst(
       return
     }
 
-    if (node.kind === 'TypedefDecl' && node.name && node.type?.qualType) {
+    if ((node.kind === 'TypedefDecl' || node.kind === 'TypeAliasDecl') && node.name && node.type?.qualType) {
       const type = resolveType(node.type.qualType)
       aliases.set(node.name, type)
       declarations.push({
@@ -186,26 +221,22 @@ export function parseClangAst(
         source: source.path,
       })
     }
-  })
+  }
 
+  visit(ast)
   return { source, declarations, diagnostics }
 }
 
-function walk(node: ClangNode, visit: (node: ClangNode) => void) {
-  visit(node)
-  for (const child of node.inner ?? []) walk(child, visit)
-}
-
 function isFromSource(node: ClangNode, sourcePath: string, zigSnapshot: boolean): boolean {
-  if (node.isImplicit || node.loc?.includedFrom) return false
-  if (node.loc && !node.loc.file) return node.loc.line !== undefined || node.loc.offset !== undefined
-  if (!node.loc?.file) return false
-  if (zigSnapshot && /[\\/][a-f0-9]+-stdin\.c(?:pp)?$/.test(node.loc.file)) return true
-  return node.loc.file === '<stdin>' || resolve(node.loc.file) === sourcePath
+  const loc = node.loc?.expansionLoc ?? node.loc
+  if (node.isImplicit || !loc || loc.includedFrom) return false
+  if (!loc.file) return loc.line !== undefined || loc.offset !== undefined
+  if (zigSnapshot && /[\\/][a-f0-9]+-stdin\.c(?:pp)?$/.test(loc.file)) return true
+  return loc.file === '<stdin>' || resolve(loc.file) === sourcePath
 }
 
 function parseFunctionType(type: string): { returns: string; args: readonly string[] } | null {
-  const match = /^(?<returns>.+?)\s*\((?<args>.*)\)$/.exec(type)
+  const match = /^(?<returns>.+?)\s*\((?<args>.*)\)(?: noexcept)?$/.exec(type)
   if (!match?.groups) return null
   const returns = match.groups.returns
   const rawArgs = match.groups.args

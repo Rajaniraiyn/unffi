@@ -8,7 +8,7 @@ type Mapping = [
   virtualLength: number,
   originalStart: number,
   originalLength: number,
-  kind: 0,
+  kind: 0 | 1,
 ]
 
 interface ModuleOptions {
@@ -30,17 +30,18 @@ function locate(content: string) {
     line = 0,
     lineStart = 0,
     next = content.indexOf('\n')
-  return (at: number | undefined, name: string) => {
+  return (at: number | undefined, name: string, macroLength?: number) => {
     if (at === undefined || at < byte || at >= bytes.length) return
     offset += bytes.toString('utf8', byte, at).length
     byte = at
-    if (!content.startsWith(name, offset)) return
+    if (!macroLength && !content.startsWith(name, offset)) return
+    const length = macroLength ? bytes.toString('utf8', at, at + macroLength).length : name.length
     while (next >= 0 && next < offset) {
       line++
       lineStart = next + 1
       next = content.indexOf('\n', lineStart)
     }
-    return { offset, line, column: offset - lineStart }
+    return { offset, length, line, column: offset - lineStart }
   }
 }
 
@@ -78,10 +79,10 @@ export function emitSchema({
     )
     const row = `  ${key}: ${value}`
     const lines = row.split('\n').length
-    const source = position(fn.byteOffset, fn.name)
+    const source = position(fn.byteOffset, fn.name, fn.macroLength)
     if (source) {
       const column = row.indexOf(fn.name)
-      mappings.push([start + column, fn.name.length, source.offset, fn.name.length, 0])
+      mappings.push([start + column, fn.name.length, source.offset, source.length, fn.macroLength ? 1 : 0])
       segments.push({
         line,
         column,

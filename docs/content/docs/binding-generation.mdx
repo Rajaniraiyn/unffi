@@ -153,6 +153,20 @@ node --import unffi/register main.ts
 
 The loader needs Zig or Clang. Bundle ahead of time to deploy without a compiler. Node requires the `ffi` attribute. Some hosts only expose paths, so the plugin also handles local source files by extension.
 
+## Macros and C++ linkage
+
+Pass the same defines to your build and editor. A flag can change the width of an argument or which functions exist.
+
+```cpp title="api.hpp"
+using Key = unsigned int;
+#define API(name) extern "C" Key api_##name(Key) noexcept;
+API(lookup)
+```
+
+This declares `api_lookup`. Go to Definition points to the macro invocation for a generated name and to the argument for a literal name. A macro that only computes a value has no exported function to call.
+
+While you edit, the mapper keeps complete declarations when the compiler can recover them. Fix syntax errors before building.
+
 ## Types and ownership
 
 Pass a typed array for a numeric pointer, a `Uint8Array` for writable `char *` and a string for `const char *`. Keep buffers alive for as long as native code uses them. [Finish pending calls](/docs/guides/lifecycle) before leaving the block.
