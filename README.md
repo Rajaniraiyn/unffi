@@ -152,6 +152,16 @@ await using math = await openMath()
 
 Full API docs: [unffi.rajaniraiyn.dev](https://unffi.rajaniraiyn.dev)
 
+## Agent skill
+
+Install the [UnFFI skill](./skills/unffi/SKILL.md) for help selecting a binding, matching a C prototype and testing the result.
+
+```sh
+bunx skills add Rajaniraiyn/unffi --skill unffi
+```
+
+Tools can read the [guide index](https://unffi.rajaniraiyn.dev/llms.txt) and [system binding catalog](https://unffi.rajaniraiyn.dev/bindings.json).
+
 ## Development
 
 Use [mise](https://mise.jdx.dev/) from the repository root. Review `mise.toml`, then run the following commands.

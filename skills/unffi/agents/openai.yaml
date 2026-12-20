@@ -1,0 +1,4 @@
+interface:
+  display_name: 'UnFFI'
+  short_description: 'Build and check typed native bindings with UnFFI'
+  default_prompt: 'Use $unffi to bind a native function and verify its signature and lifetime on my target runtime.'

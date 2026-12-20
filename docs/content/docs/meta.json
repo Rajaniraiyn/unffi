@@ -2,6 +2,7 @@
   "title": "UnFFI",
   "pages": [
     "getting-started",
+    "agents",
     "schema",
     "system-libraries",
     "binding-generation",
