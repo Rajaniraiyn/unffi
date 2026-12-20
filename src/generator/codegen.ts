@@ -1,5 +1,6 @@
-import { genImport, genTypeImport, genSafeVariableName } from 'knitwork'
-import type { FunctionBinding, LibraryBinding } from './ir.js'
+import { genImport, genSafeVariableName, genObjectFromValues, genString } from 'knitwork'
+import { emitSchema } from './output.js'
+import type { LibraryBinding } from './ir.js'
 
 export interface CodegenOptions {
   readonly schemaName?: string
@@ -10,53 +11,40 @@ export interface CodegenOptions {
 }
 
 export function generateLibraryModule(binding: LibraryBinding, options: CodegenOptions = {}): string {
+  return emitLibrary(binding, options).text
+}
+
+export function emitLibrary(binding: LibraryBinding, options: CodegenOptions = {}, content = '') {
   const name = genSafeVariableName(binding.name)
   const schemaName = options.schemaName ?? `${lowerFirst(name)}Schema`
   const pathsName = options.pathsName ?? `${lowerFirst(name)}LibraryPaths`
   const openName = options.openName ?? `open${upperFirst(name)}`
   const importPrefix = options.importPrefix ?? '.'
-  const functions = binding.declarations.filter((item): item is FunctionBinding => item.kind === 'function')
-  const platformOption = formatPlatformOption(binding.platform)
-
+  const platform = toLibraryPlatform(binding.platform)
+  const metadata = genObjectFromValues({
+    env: binding.env ?? `UNFFI_${binding.name.toUpperCase()}_PATH`,
+    candidates: binding.libraryNames,
+  })
   const js = options.format === 'javascript'
   const style = { singleQuotes: true }
-  const imports = js
-    ? [
-        genImport(importPrefix, ['dlopen', 't'], style),
-        genImport(`${importPrefix}/paths`, ['resolveBindingLibraryPathSync'], style),
-      ]
-    : [
-        genTypeImport(`${importPrefix}/define.js`, ['InferLibrary', 'SymbolsSchema'], style),
-        genImport(`${importPrefix}/runtime.js`, ['dlopen'], style),
-        genImport(`${importPrefix}/paths.js`, ['resolveBindingLibraryPathSync'], style),
-        genImport(`${importPrefix}/types.js`, ['t'], style),
-      ]
-
-  return [
-    ...imports,
-    '',
-    `export const ${pathsName} = {`,
-    `  env: ${JSON.stringify(binding.env ?? `UNFFI_${binding.name.toUpperCase()}_PATH`)},`,
-    `  candidates: ${formatStringArray(binding.libraryNames)},`,
-    js ? '}' : '} as const',
-    '',
-    `export const ${schemaName} = {`,
-    ...functions.map((fn) => schemaProperty(fn)),
-    js ? '}' : '} as const satisfies SymbolsSchema',
-    '',
-    js
-      ? `export async function ${openName}(pathOverride) {`
-      : `export async function ${openName}(pathOverride?: string): Promise<InferLibrary<typeof ${schemaName}>> {`,
-    `  const path = resolveBindingLibraryPathSync(${pathsName}, { ${platformOption}pathOverride })`,
-    `  return dlopen(path, ${schemaName})`,
-    `}`,
-    '',
-  ].join('\n')
-}
-
-function formatPlatformOption(platform: LibraryBinding['platform']): string {
-  const libraryPlatform = toLibraryPlatform(platform)
-  return libraryPlatform === undefined ? '' : `platform: ${JSON.stringify(libraryPlatform)}, `
+  const imports = [
+    genImport(js ? importPrefix : `${importPrefix}/runtime.js`, ['dlopen'], style),
+    genImport(`${importPrefix}/types${js ? '' : '.js'}`, ['t', 'defineSchema'], style),
+    genImport(`${importPrefix}/binding${js ? '' : '.js'}`, ['createLibraryOpener'], style),
+    `export const ${pathsName} = ${metadata}${js ? '' : ' as const'}`,
+  ]
+  return emitSchema({
+    file: binding.header.path,
+    content,
+    declarations: binding.declarations,
+    imports,
+    schemaName,
+    opener: (origin) => {
+      const args = [schemaName, 'dlopen', origin, pathsName]
+      if (platform) args.push(genString(platform))
+      return `export const ${openName} = createLibraryOpener(${args.join(', ')})`
+    },
+  })
 }
 
 function toLibraryPlatform(platform: LibraryBinding['platform']): 'linux' | 'darwin' | 'win32' | undefined {
@@ -66,26 +54,10 @@ function toLibraryPlatform(platform: LibraryBinding['platform']): 'linux' | 'dar
   return undefined
 }
 
-function formatStringArray(values: readonly string[]): string {
-  return `[${values.map((value) => JSON.stringify(value)).join(', ')}]`
-}
-
-function quoteKey(key: string): string {
-  return /^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key)
-}
-
 function lowerFirst(value: string): string {
   return value.length === 0 ? value : `${value[0]!.toLowerCase()}${value.slice(1)}`
 }
 
 function upperFirst(value: string): string {
   return value.length === 0 ? value : `${value[0]!.toUpperCase()}${value.slice(1)}`
-}
-
-export function schemaProperty(
-  fn: FunctionBinding,
-  args = fn.args.map((arg) => arg.type.tExpression),
-): string {
-  const key = fn.name === '__proto__' ? "['__proto__']" : quoteKey(fn.name)
-  return `  ${key}: { args: [${args.join(', ')}], returns: ${fn.returns.tExpression} },`
 }

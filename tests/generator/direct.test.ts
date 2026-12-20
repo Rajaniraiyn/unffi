@@ -11,8 +11,8 @@ test('UTF-16 source spans point at the original declaration after non-ASCII text
   }
   expect(mappings.map(([, , pos, size]) => content.slice(pos, pos + size))).toEqual(['add', 'twice'])
   const js = transformSource('math.h', content, {}, 'javascript')
-  expect(js.text).toBe(text.replace('path: string', 'path'))
-  expect(js.mappings).toEqual([])
+  expect(js.text).toBe(text)
+  expect(js.mappings).toEqual(mappings)
 })
 
 test('infers writable and numeric views without turning opaque handles into arrays', () => {
@@ -20,7 +20,9 @@ test('infers writable and numeric views without turning opaque handles into arra
  void change(char *dst, const char *src, double *values, void *handle, int **out);
  int *lookup(int index);`
   const { text } = transformSource('types.h', header)
-  expect(text).toContain('args: [t.bytes, t.cstring, t.view<Float64Array>(), t.pointer, t.pointer]')
-  expect(text).toContain('lookup: { args: [t.i32], returns: t.pointer }')
-  expect(text).toContain('export function open(path: string) { return dlopen(path, schema) }')
+  expect(text.replace(/\s+/g, '')).toContain(
+    'args:[t.bytes,t.cstring,t.view<Float64Array>(),t.pointer,t.pointer]',
+  )
+  expect(text.replace(/\s+/g, '')).toContain('lookup:{args:[t.i32],returns:t.pointer}')
+  expect(text).toContain('export const open = createOpener(schema, dlopen,')
 })

@@ -9,6 +9,7 @@
     "src/index.ts",
     "src/runtime.ts",
     "src/mapper.ts",
+    "src/binding.ts",
     "src/loaders/node.ts",
     "src/unplugin.ts",
     "src/generator/**/*.ts",
