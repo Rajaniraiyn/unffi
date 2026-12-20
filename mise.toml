@@ -77,6 +77,8 @@ description = "Compile a freestanding C module on Linux and check its exports"
 depends = ["build", "fixture"]
 run = [
   "zig cc -target wasm32-freestanding -nostdlib -O2 -Wl,--no-entry,--export=add,--export=bits,--export=wide,--export=invert,--export=promote tests/fixtures/wasm.c -o .fixtures/math.wasm",
+  "zig cc -target wasm32-freestanding -nostdlib -O2 -Wl,--strip-all,--no-entry,--export=add docs/example/math.c -o .fixtures/preview.wasm",
+  "cmp .fixtures/preview.wasm docs/example/math.wasm",
   "bun tests/smoke/wasm.mjs",
   "node tests/smoke/wasm.mjs",
   "deno run --allow-read tests/smoke/wasm.mjs",

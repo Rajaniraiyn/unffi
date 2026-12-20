@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { ArrowRight, Braces, FileCode2, Globe } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -7,7 +8,7 @@ import {
   CodeBlockTabsTrigger,
 } from 'fumadocs-ui/components/codeblock'
 import { ServerCodeBlock } from 'fumadocs-ui/components/codeblock.rsc'
-import { BindingBrowser, Install } from '@/components/landing'
+import { BindingBrowser, Install, Preview } from '@/components/landing'
 import './home.css'
 
 export const metadata = {
@@ -17,9 +18,6 @@ export const metadata = {
 }
 
 const examples = {
-  'math.c': `import { add } from './math.c' with { type: 'ffi' }
-
-console.log(add(20, 22)) // 42`,
   Linux: `import { hypot } from 'unffi/system/linux/libm'
 
 console.log(hypot(3, 4)) // 5`,
@@ -37,56 +35,59 @@ const guides = [
   [Globe, 'Use WebAssembly', 'Call scalar exports in a browser.', 'runtimes/wasm'],
 ] as const
 
+const source = readFileSync('example/math.c', 'utf8').trim()
+const usage = `import { add } from './math.c' with { type: 'ffi' }
+
+console.log(add(20, 22)) // 42`
+
 export default function HomePage() {
   return (
     <main className="landing">
       <section className="hero">
-        <p className="platforms">
-          Bun <span>/</span> Deno <span>/</span> Node.js
-        </p>
-        <h1>
-          Native libraries
-          <br />
-          in TypeScript
-        </h1>
+        <h1>Import C in TypeScript</h1>
         <p className="lead">
-          Import C headers or call system functions directly.
-          <br className="hidden sm:block" /> Get typed arguments and return values in your editor.
+          Call native functions on Bun, Deno and Node.js.
+          <br className="hidden sm:block" /> Get types and autocomplete from your C declarations.
         </p>
         <div className="hero-links">
-          <Link className="primary" href="/docs/getting-started">
-            Get started <ArrowRight size={15} />
+          <Link className="primary" href="/docs/binding-generation">
+            Import a C file <ArrowRight size={15} />
           </Link>
           <Install />
         </div>
-        <CodeBlockTabs className="sample" defaultValue="math.c">
-          <CodeBlockTabsList aria-label="TypeScript examples">
-            {Object.keys(examples).map((label) => (
-              <CodeBlockTabsTrigger key={label} value={label}>
-                {label}
-              </CodeBlockTabsTrigger>
-            ))}
-          </CodeBlockTabsList>
-          {Object.entries(examples).map(([label, code]) => (
-            <CodeBlockTab value={label} key={label}>
-              <ServerCodeBlock lang="ts" code={code} />
-              <Link
-                className="example-link"
-                href={
-                  label === 'math.c'
-                    ? '/docs/binding-generation'
-                    : '/docs/system-libraries/' + label.toLowerCase()
-                }
-              >
-                {label === 'math.c' ? 'Build with the Bun plugin' : label + ' libraries'}{' '}
-                <ArrowRight size={14} />
-              </Link>
-            </CodeBlockTab>
-          ))}
-        </CodeBlockTabs>
+        <div className="workspace">
+          <div className="editor">
+            <ServerCodeBlock codeblock={{ title: 'math.c' }} lang="c" code={source} />
+            <ServerCodeBlock codeblock={{ title: 'main.ts' }} lang="ts" code={usage} />
+          </div>
+          <Preview bytes={Array.from(readFileSync('example/math.wasm'))} />
+        </div>
       </section>
       <section className="catalog" id="bindings">
-        <h2>System bindings</h2>
+        <div className="catalog-intro">
+          <div>
+            <h2>System libraries</h2>
+            <p>Import a built-in function for your platform. No compiler required.</p>
+            <Link className="example-link" href="/docs/getting-started">
+              Get started <ArrowRight size={14} />
+            </Link>
+          </div>
+          <CodeBlockTabs className="sample" defaultValue="Linux">
+            <CodeBlockTabsList aria-label="TypeScript examples">
+              {Object.keys(examples).map((label) => (
+                <CodeBlockTabsTrigger key={label} value={label}>
+                  {label}
+                </CodeBlockTabsTrigger>
+              ))}
+            </CodeBlockTabsList>
+            {Object.entries(examples).map(([label, code]) => (
+              <CodeBlockTab value={label} key={label}>
+                <ServerCodeBlock lang="ts" code={code} />
+              </CodeBlockTab>
+            ))}
+          </CodeBlockTabs>
+        </div>
+        <h2 className="browse-title">Find a function</h2>
         <BindingBrowser />
       </section>
       <nav className="guide-links" aria-label="Guides">
