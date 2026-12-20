@@ -1,0 +1,84 @@
+---
+title: Optional libraries
+description: Use libuv, Zstandard, LZ4 and Brotli from Bun, Deno or Node.js.
+---
+
+Install the shared library for your OS and architecture. UnFFI ships the bindings. Each import loads just the selected library. The examples use a 64-bit ABI.
+
+| Import                 | Library            | Path override          |
+| ---------------------- | ------------------ | ---------------------- |
+| `unffi/libs/libuv`     | libuv 1.44+        | `UNFFI_LIBUV_PATH`     |
+| `unffi/libs/zstd`      | Zstandard 1.4+     | `UNFFI_ZSTD_PATH`      |
+| `unffi/libs/lz4`       | LZ4 1.8+           | `UNFFI_LZ4_PATH`       |
+| `unffi/libs/brotlienc` | Brotli encoder 1.x | `UNFFI_BROTLIENC_PATH` |
+| `unffi/libs/brotlidec` | Brotli decoder 1.x | `UNFFI_BROTLIDEC_PATH` |
+
+Set the environment variable before importing if the library is outside the loader's search path or has a different filename. For example, the libuv defaults are `libuv.so.1`, `libuv.1.dylib` and `uv.dll`.
+
+## libuv
+
+```ts
+import { uv_hrtime, uv_available_parallelism } from 'unffi/libs/libuv'
+
+const start = uv_hrtime()
+const threads = uv_available_parallelism()
+console.log(threads, uv_hrtime() - start) // elapsed nanoseconds as a bigint
+```
+
+## Zstandard
+
+Pass the capacity of the actual view. A compression error is encoded in the return value, so check it before taking a slice.
+
+```ts
+import { ZSTD_compress, ZSTD_compressBound, ZSTD_getErrorName, ZSTD_isError } from 'unffi/libs/zstd'
+
+const input = new TextEncoder().encode('hello')
+const length = BigInt(input.byteLength)
+const capacity = ZSTD_compressBound(length)
+const output = new Uint8Array(Number(capacity))
+const size = ZSTD_compress(output, capacity, input, length, 3)
+if (ZSTD_isError(size)) throw new Error(ZSTD_getErrorName(size))
+const frame = output.subarray(0, Number(size))
+```
+
+## LZ4
+
+The block API uses signed 32-bit byte counts. Keep the original size alongside the compressed block for decoding.
+
+```ts
+import { LZ4_compressBound, LZ4_compress_default } from 'unffi/libs/lz4'
+
+const input = new TextEncoder().encode('hello')
+const output = new Uint8Array(LZ4_compressBound(input.length))
+const size = LZ4_compress_default(input, output, input.length, output.length)
+if (size === 0) throw new Error('LZ4 compression failed')
+const block = output.subarray(0, size)
+```
+
+## Brotli
+
+The encoder reads the destination capacity from `size[0]` and writes back the encoded length. Use `BrotliDecoderDecompress` from `unffi/libs/brotlidec` for the reverse operation with a bounded output buffer.
+
+```ts
+import { BrotliEncoderCompress, BrotliEncoderMaxCompressedSize } from 'unffi/libs/brotlienc'
+
+const input = new TextEncoder().encode('hello')
+const length = BigInt(input.byteLength)
+const size = new BigUint64Array([BrotliEncoderMaxCompressedSize(length)])
+const output = new Uint8Array(Number(size[0]))
+if (!BrotliEncoderCompress(4, 22, 0, length, input, size, output)) {
+  throw new Error('Brotli compression failed')
+}
+const encoded = output.subarray(0, Number(size[0]))
+```
+
+## Scoped loading
+
+Append `/binding` to inspect a schema without loading the library or to open a separate handle for a single scope.
+
+```ts
+import { openZstd } from 'unffi/libs/zstd/binding'
+
+await using zstd = await openZstd('/opt/lib/libzstd.so.1')
+console.log(zstd.symbols.ZSTD_versionString())
+```

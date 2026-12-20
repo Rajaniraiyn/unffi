@@ -8,6 +8,7 @@
     "agents",
     "---Bindings---",
     "system-libraries",
+    "native-libraries",
     "binding-generation",
     "schema",
     "---Reference---",

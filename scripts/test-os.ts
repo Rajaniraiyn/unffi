@@ -1,12 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { join } from 'node:path'
+import { library } from './conda.js'
 
 const platform = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux'
-function library(tool: string, file: string) {
-  const prefix = execFileSync('mise', ['where', 'conda:' + tool], { encoding: 'utf8' }).trim()
-  return join(prefix, 'lib', file)
-}
-
 if (platform === 'linux') {
   process.env.UNFFI_LIBUUID_PATH ||= library('libuuid', 'libuuid.so.1')
   process.env.UNFFI_ZLIB_PATH ||= library('libzlib', 'libz.so.1')
