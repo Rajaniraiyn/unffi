@@ -7,7 +7,7 @@ export const brotliDecSchema = defineSchema({
   BrotliDecoderVersion: { args: [], returns: t.u32 },
   // decoded_size[0] holds output capacity on entry and bytes written on success.
   BrotliDecoderDecompress: {
-    args: [t.usize, t.bytes, t.view<BigUint64Array>(), t.bytes],
+    args: [t.usize, t.bytes, t.view(BigUint64Array), t.bytes],
     returns: t.i32,
   },
 })

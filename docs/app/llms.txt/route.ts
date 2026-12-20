@@ -14,7 +14,7 @@ export function GET() {
       '# UnFFI',
       '',
       '- [Agent skill](https://github.com/Rajaniraiyn/unffi/tree/main/skills/unffi)',
-      `- [System binding catalog](${absoluteUrl('/bindings.json')}): JSON signatures by platform and library.`,
+      `- [Native binding catalog](${absoluteUrl('/bindings.json')}): JSON signatures by platform and library.`,
       `- [All guides](${absoluteUrl('/llms-full.txt')})`,
       '',
       '## Guides',

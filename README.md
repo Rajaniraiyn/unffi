@@ -199,7 +199,7 @@ Install the [UnFFI skill](./skills/unffi/SKILL.md) for help selecting a binding,
 bunx skills add Rajaniraiyn/unffi --skill unffi
 ```
 
-Tools can read the [guide index](https://unffi.rajaniraiyn.dev/llms.txt) and [system binding catalog](https://unffi.rajaniraiyn.dev/bindings.json).
+Tools can read the [guide index](https://unffi.rajaniraiyn.dev/llms.txt) and [native binding catalog](https://unffi.rajaniraiyn.dev/bindings.json).
 
 ## Development
 

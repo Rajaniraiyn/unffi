@@ -9,7 +9,7 @@ export const advapi32LibraryPaths = {
 } as const
 
 export const advapi32Schema = {
-  GetUserNameA: { args: [t.bytes, t.view<Uint32Array>()], returns: t.i32 },
+  GetUserNameA: { args: [t.bytes, t.view(Uint32Array)], returns: t.i32 },
 } as const satisfies SymbolsSchema
 
 export async function openAdvapi32(pathOverride?: string): Promise<InferLibrary<typeof advapi32Schema>> {

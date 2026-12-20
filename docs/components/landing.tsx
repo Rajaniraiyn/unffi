@@ -5,7 +5,7 @@ import { Check, Copy, Search } from 'lucide-react'
 import Link from 'next/link'
 import bindings from '@/lib/bindings.generated.json'
 
-const platforms = { linux: 'Linux', macos: 'macOS', windows: 'Windows' } as const
+const platforms = { linux: 'Linux', macos: 'macOS', windows: 'Windows', portable: 'Cross-platform' } as const
 const installs = {
   bun: 'bun add unffi',
   npm: 'npm install unffi',
@@ -106,6 +106,9 @@ const catalog = bindings.map((binding) => ({
 const unique = new Set(bindings.map((b) => b.name)).size
 const libraries = [...new Set(bindings.map((b) => b.library))].sort()
 const pageSize = 8
+function matchesPlatform(platform: string, target: string) {
+  return !platform || target === platform || target === 'portable'
+}
 
 export function BindingBrowser() {
   const [query, setQuery] = useState('')
@@ -115,7 +118,7 @@ export function BindingBrowser() {
   const terms = query.trim().toLowerCase().split(/\s+/)
   const rows = catalog.filter(
     (b) =>
-      (!platform || b.platform === platform) &&
+      matchesPlatform(platform, b.platform) &&
       (!library || b.library === library) &&
       terms.every((term) => b.search.includes(term)),
   )
@@ -128,7 +131,11 @@ export function BindingBrowser() {
   return (
     <>
       <p>
-        {unique} functions in {libraries.length} libraries on Linux, macOS and Windows.
+        {unique} functions in {libraries.length} libraries, including{' '}
+        <Link className="underline underline-offset-4" href="/docs/native-libraries">
+          optional libraries
+        </Link>
+        .
       </p>
       <div className="filters">
         <label>
@@ -170,15 +177,15 @@ export function BindingBrowser() {
         >
           <option value="">All libraries</option>
           {libraries
-            .filter(
-              (name) => !platform || bindings.some((b) => b.platform === platform && b.library === name),
+            .filter((name) =>
+              bindings.some((b) => matchesPlatform(platform, b.platform) && b.library === name),
             )
             .map((name) => (
               <option key={name}>{name}</option>
             ))}
         </select>
       </div>
-      <div className="binding-table" role="table" aria-label="System bindings">
+      <div className="binding-table" role="table" aria-label="Native bindings">
         <div className="binding-row table-head" role="row">
           <span role="columnheader">Function</span>
           <span role="columnheader">Library</span>
@@ -196,7 +203,15 @@ export function BindingBrowser() {
                 <b>{b.name}</b>({b.args.join(', ')}) → {b.result}
               </code>
               <div role="cell">
-                <Link href={'/docs/system-libraries/' + b.platform}>{b.library}</Link>
+                <Link
+                  href={
+                    b.platform === 'portable'
+                      ? '/docs/native-libraries'
+                      : '/docs/system-libraries/' + b.platform
+                  }
+                >
+                  {b.library}
+                </Link>
               </div>
               <span role="cell">{platforms[b.platform as keyof typeof platforms]}</span>
               <div role="cell">

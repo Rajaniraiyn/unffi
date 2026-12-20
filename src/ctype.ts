@@ -2,6 +2,8 @@ import type { scalars } from './scalars.js'
 export interface CType<T> {
   readonly _type: T
   readonly kind: CTypeKind
+  /** Optional buffer layout for schema inspectors and generated docs. */
+  readonly viewName?: string
 }
 
 export type CTypeKind =
@@ -43,8 +45,8 @@ export interface CoreT extends Readonly<typeof scalars> {
   readonly bytes: CType<Uint8Array>
   /** Caller-owned UTF-16 code units. Include a terminator for C strings. */
   readonly utf16: CType<Uint16Array>
-  /** Narrow a buffer argument to the expected view. No allocation or conversion. */
-  view<View extends ArrayBufferView>(): CType<View>
+  /** Pass a constructor to preserve the layout in metadata. Calls use the original view. */
+  view<View extends ArrayBufferView>(type?: { readonly prototype: View; readonly name: string }): CType<View>
   readonly cstring: CType<string>
   readonly pointer: CType<Ptr | null>
   readonly buffer: CType<ArrayBufferView>
