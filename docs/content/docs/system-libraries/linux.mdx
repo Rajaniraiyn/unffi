@@ -1,6 +1,6 @@
 ---
 title: Linux
-description: libc, libm, pthread, unistd, and libdl.
+description: libuuid, libc, libm, pthread, unistd, and libdl.
 ---
 
 Linux modules use versioned sonames such as `libc.so.6` and `libm.so.6`. Override paths with `UNFFI_*_PATH` when a distro stores libraries somewhere unusual.
@@ -73,4 +73,18 @@ console.log({
   library: libdlLibraryPaths.candidates[0],
   returns: libdlSchema.dlerror.returns.kind,
 })
+```
+
+## UUIDs
+
+`libuuid` uses 16 bytes per UUID. Formatting needs 37 bytes for the text and its trailing zero.
+
+```ts
+import { uuid_parse, uuid_unparse_lower } from 'unffi/system/linux/libuuid'
+
+const id = new Uint8Array(16)
+if (uuid_parse('00112233-4455-4677-8899-aabbccddeeff', id) !== 0) throw new Error('Invalid UUID')
+const text = new Uint8Array(37)
+uuid_unparse_lower(id, text)
+console.log(new TextDecoder().decode(text.subarray(0, 36)))
 ```

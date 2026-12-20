@@ -67,3 +67,4 @@ function dedupe(values: readonly (string | undefined)[]): string[] {
 export * from './windows/winmm.js'
 export * from './windows/advapi32.js'
 export * from './windows/user32.js'
+export * from './windows/ws2_32.js'

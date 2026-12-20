@@ -207,7 +207,7 @@ The shared project covers native types, paths, system schemas and Node-API compa
 Bun, Deno and Node each have their own adapter project. Only the test project combines all three sets of globals.
 The files in `checks/` verify that unsupported globals stay unavailable.
 
-Mise pins Bun, Node and Deno. Linux uses Zig for compilation and linking, plus SQLite and zlib from conda-forge. The Linux OS tests use those libraries unless you set `UNFFI_SQLITE3_PATH` or `UNFFI_ZLIB_PATH`. On macOS install the Xcode Command Line Tools. Windows uses system DLLs and needs Clang with the Windows SDK for the C fixture. Set `CC` to override the fixture compiler.
+Mise pins Bun, Node and Deno. Linux uses Zig for compilation and linking, plus libuuid, SQLite and zlib from conda-forge. The Linux OS tests use those libraries unless you set `UNFFI_LIBUUID_PATH`, `UNFFI_SQLITE3_PATH` or `UNFFI_ZLIB_PATH`. On macOS install the Xcode Command Line Tools. Windows uses system DLLs and needs Clang with the Windows SDK for the C fixture. Set `CC` to override the fixture compiler.
 
 - `mise run test` builds the local fixture in `.fixtures/` and runs Bun and bundler checks.
 - `mise run test:os` tests the current platform on all three runtimes.

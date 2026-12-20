@@ -8,6 +8,7 @@ function library(tool: string, file: string) {
 }
 
 if (platform === 'linux') {
+  process.env.UNFFI_LIBUUID_PATH ||= library('libuuid', 'libuuid.so.1')
   process.env.UNFFI_ZLIB_PATH ||= library('libzlib', 'libz.so.1')
   process.env.UNFFI_SQLITE3_PATH ||= library('libsqlite', 'libsqlite3.so.0')
 }

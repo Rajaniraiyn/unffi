@@ -1,6 +1,6 @@
 ---
 title: macOS
-description: CoreFoundation, Security.framework, libSystem, and SystemConfiguration.
+description: Accelerate, CoreFoundation, Security.framework, libSystem, and SystemConfiguration.
 ---
 
 macOS modules use canonical system library and framework paths, including dyld shared-cache paths that may not exist as ordinary files.
@@ -64,3 +64,15 @@ console.log({
   `SCDynamicStoreCopyProxies` returns an owned CoreFoundation object. Do not treat the pointer as a JS object
   until you have a wrapper that reads and releases it correctly.
 </Callout>
+
+## Accelerate
+
+Pass a `Float32Array` to the single-precision functions and a `Float64Array` to the double-precision functions. Strides count elements. Check that every accessed element is within the view.
+
+```ts
+import { cblas_ddot, cblas_dnrm2 } from 'unffi/system/macos/Accelerate'
+
+const x = new Float64Array([3, 4])
+console.log(cblas_ddot(2, x, 1, x, 1)) // 25
+console.log(cblas_dnrm2(2, x, 1)) // 5
+```

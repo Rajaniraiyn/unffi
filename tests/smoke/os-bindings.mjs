@@ -174,4 +174,5 @@ if (target === 'linux' || target === 'macos') {
     sqlite[Symbol.dispose]()
   }
 }
+await import('./system-extra.mjs')
 console.log(`OK ${target}`)
