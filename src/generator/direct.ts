@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { genImport } from 'knitwork'
+import { genImport, genString } from 'knitwork'
 export { inlineSource } from './output.js'
 import { emitSchema } from './output.js'
 import { mapCType, normalizeCType } from './types.js'
@@ -9,6 +9,8 @@ import { parseHeaderWithClang } from './parser.js'
 export interface SourceOptions extends Partial<Pick<HeaderSource, 'language' | 'defines' | 'includeDirs'>> {
   readonly platform?: BindingPlatform
   readonly clangPath?: string
+  /** Type an opener with a bundled default library. This never executes a compiler in the editor. */
+  readonly compile?: boolean
 }
 
 export const nativeSource = /\.(?:c|h|cc|cpp|cxx|hh|hpp|hxx)$/
@@ -48,8 +50,9 @@ export function transformSource(
   content: string,
   options: SourceOptions = {},
   format: 'typescript' | 'javascript' = 'typescript',
+  asset?: { path: string; embedded: boolean },
 ) {
-  const { platform, clangPath, language = sourceLanguage(fileName), ...header } = options
+  const { platform, clangPath, compile, language = sourceLanguage(fileName), ...header } = options
   const parsed = parseHeaderWithClang(
     { ...header, path: fileName, language },
     {
@@ -64,6 +67,8 @@ export function transformSource(
       format === 'javascript' ? error.message.replaceAll('<stdin>', () => fileName) : error.message,
     )
   const typed = format === 'typescript'
+  const bundled = asset !== undefined || (typed && compile)
+  const factory = bundled ? 'createAssetOpener' : 'createOpener'
   const module = emitSchema({
     file: fileName,
     content,
@@ -71,16 +76,25 @@ export function transformSource(
     imports: [
       genImport('unffi', ['dlopen']),
       genImport('unffi/types', ['t', 'defineSchema']),
-      genImport('unffi/binding', ['createOpener']),
+      genImport('unffi/binding', [factory]),
+      ...(asset?.embedded ? [genImport(asset.path, 'binary', { attributes: { type: 'file' } })] : []),
     ],
     schemaName: 'schema',
     argument: (type) => argument(type, typed, platform),
-    opener: (origin) => `export const open = createOpener(schema, dlopen, ${origin})`,
+    opener: (origin) => {
+      const args = ['schema', 'dlopen', origin]
+      if (bundled) args.push(asset?.embedded ? 'binary' : genString(asset?.path ?? ''), 'import.meta.url')
+      return `export const open = ${factory}(${args.join(', ')})`
+    },
   })
   return Object.assign(module, { diagnostics: parsed.diagnostics })
 }
 
 /** Read a local source for bundler and runtime loaders. Never opens a native library. */
-export function loadSource(path: string, options: SourceOptions = {}) {
-  return transformSource(path, readFileSync(path, 'utf8'), options, 'javascript')
+export function loadSource(
+  path: string,
+  options: SourceOptions = {},
+  asset?: { path: string; embedded: boolean },
+) {
+  return transformSource(path, readFileSync(path, 'utf8'), options, 'javascript', asset)
 }
