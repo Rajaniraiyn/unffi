@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import type {
   AbiParameter,
   AbiType,
@@ -12,11 +12,15 @@ import type {
 import { isSupportedCType, mapCType } from './types.js'
 
 export interface ParseHeaderOptions {
+  /** Editor snapshot, including unsaved changes. Clang reads it from stdin. */
+  readonly content?: string
   readonly clangPath?: string
   readonly platform?: BindingPlatform
 }
 
 interface ClangNode {
+  readonly storageClass?: string
+  readonly mangledName?: string
   readonly isImplicit?: boolean
   readonly kind?: string
   readonly name?: string
@@ -35,10 +39,10 @@ export function parseHeaderWithClang(source: HeaderSource, options: ParseHeaderO
     '-fsyntax-only',
     ...formatDefines(source.defines),
     ...(source.includeDirs ?? []).flatMap(dir => ['-I', dir]),
-    source.path,
+    ...(options.content === undefined ? [resolve(source.path)] : ['-iquote', dirname(resolve(source.path)), '-']),
   ]
 
-  const result = spawnSync(clang, args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
+  const result = spawnSync(clang, args, { input: options.content, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
   if (result.status !== 0) {
     return {
       source,
@@ -71,6 +75,7 @@ export function parseClangAst(source: HeaderSource, ast: ClangNode, platform: Bi
   const declarations: BindingDeclaration[] = []
   const diagnostics: BindingDiagnostic[] = []
   const sourcePath = resolve(source.path)
+  const seen = new Set<string>()
 
   const aliases = new Map<string, AbiType>()
   function resolveType(source: string): AbiType {
@@ -98,6 +103,10 @@ export function parseClangAst(source: HeaderSource, ast: ClangNode, platform: Bi
     if (!isFromSource(node, sourcePath)) return
 
     if (node.kind === 'FunctionDecl' && node.name && node.type?.qualType) {
+      // A source can contain both a prototype and a definition. Local helpers
+      // and C++ symbols without C linkage cannot be opened by this name.
+      if (node.storageClass === 'static' || seen.has(node.name)) return
+      if (node.mangledName && node.mangledName !== node.name && node.mangledName !== '_' + node.name) return
       const parsed = parseFunctionType(node.type.qualType)
       if (!parsed) {
         diagnostics.push({ level: 'warning', message: `Unsupported function type: ${node.type.qualType}`, symbol: node.name })
@@ -120,8 +129,10 @@ export function parseClangAst(source: HeaderSource, ast: ClangNode, platform: Bi
         return
       }
 
+      seen.add(node.name)
       declarations.push({
         kind: 'function',
+        ...(node.loc?.offset !== undefined && { byteOffset: node.loc.offset }),
         name: node.name,
         symbol: node.name,
         returns,
@@ -155,7 +166,7 @@ function isFromSource(node: ClangNode, sourcePath: string): boolean {
   if (node.isImplicit || node.loc?.includedFrom) return false
   if (node.loc && !node.loc.file) return node.loc.line !== undefined || node.loc.offset !== undefined
   if (!node.loc?.file) return false
-  return resolve(node.loc.file) === sourcePath
+  return node.loc.file === '<stdin>' || resolve(node.loc.file) === sourcePath
 }
 
 function parseFunctionType(type: string): { returns: string; args: readonly string[] } | null {
