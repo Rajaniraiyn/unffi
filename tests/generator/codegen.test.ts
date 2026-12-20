@@ -29,17 +29,14 @@ describe('generator codegen', () => {
       ],
     }
 
-    const code = generateLibraryModule(binding, { importPrefix: '../..' })
+    const code = generateLibraryModule(binding, { importPrefix: '../..' }).replace(/\s+/g, ' ')
 
     expect(code).toContain('export const coreFoundationLibraryPaths')
     expect(code).toContain('UNFFI_COREFOUNDATION_PATH')
     expect(code).toContain('CFAbsoluteTimeGetCurrent: { args: [], returns: t.f64 }')
     expect(code).toContain('CFStringGetTypeID: { args: [], returns: t.u64 }')
-    expect(code).toContain('export async function openCoreFoundation')
-    expect(code).toContain("import { resolveBindingLibraryPathSync } from '../../paths.js'")
-    expect(code).toContain(
-      'resolveBindingLibraryPathSync(coreFoundationLibraryPaths, { platform: "darwin", pathOverride })',
-    )
-    expect(code).toContain('return dlopen(path, coreFoundationSchema)')
+    expect(code).toContain('export const openCoreFoundation = createLibraryOpener(')
+    expect(code).toContain("import { createLibraryOpener } from '../../binding.js'")
+    expect(code).toContain('coreFoundationLibraryPaths, "darwin")')
   })
 })
