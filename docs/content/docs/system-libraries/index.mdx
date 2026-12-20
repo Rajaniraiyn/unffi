@@ -11,11 +11,11 @@ console.log(getpid())
 
 [Search all bindings](/#bindings) or choose your platform.
 
-| Platform                                  | Libraries                                                               |
-| ----------------------------------------- | ----------------------------------------------------------------------- |
-| [Linux](/docs/system-libraries/linux)     | libc, libm, libdl, pthread, unistd, zlib, sqlite3                       |
-| [macOS](/docs/system-libraries/macos)     | libSystem, CoreFoundation, Security, SystemConfiguration, zlib, sqlite3 |
-| [Windows](/docs/system-libraries/windows) | kernel32, advapi32, user32, winmm                                       |
+| Platform                                  | Libraries                                                                           |
+| ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| [Linux](/docs/system-libraries/linux)     | libuuid, libc, libm, libdl, pthread, unistd, zlib, sqlite3                          |
+| [macOS](/docs/system-libraries/macos)     | Accelerate, libSystem, CoreFoundation, Security, SystemConfiguration, zlib, sqlite3 |
+| [Windows](/docs/system-libraries/windows) | ws2_32, kernel32, advapi32, user32, winmm                                           |
 
 ## Override a library path
 
@@ -51,6 +51,9 @@ An explicit path takes precedence. See [path resolution](/docs/system-libraries/
 | Linux and macOS | `unffi/linux/zlib`, `unffi/macos/zlib`       | `compress2`, `uncompress`, `crc32`                                        | `UNFFI_ZLIB_PATH`                |
 | Linux and macOS | `unffi/linux/sqlite3`, `unffi/macos/sqlite3` | `sqlite3_complete`, `sqlite3_libversion`                                  | `UNFFI_SQLITE3_PATH`             |
 | Windows         | `unffi/windows/winmm`                        | `timeGetTime`, `waveOutGetNumDevs`                                        | `UNFFI_WINMM_PATH`               |
+| Linux           | `unffi/linux/libuuid`                        | `uuid_parse`, `uuid_unparse_lower`                                        | `UNFFI_LIBUUID_PATH`             |
+| macOS           | `unffi/macos/Accelerate`                     | `cblas_sdot`, `cblas_dnrm2`                                               | `UNFFI_ACCELERATE_PATH`          |
+| Windows         | `unffi/windows/ws2_32`                       | `htons`, `ntohl`                                                          | `UNFFI_WS2_32_PATH`              |
 
 </Accordion>
 </Accordions>

@@ -163,6 +163,18 @@
     "./system/windows/*": {
       "types": "./dist/windows/*.functions.d.ts",
       "default": "./dist/windows/*.functions.js"
+    },
+    "./linux/libuuid": {
+      "types": "./dist/linux/libuuid.d.ts",
+      "default": "./dist/linux/libuuid.js"
+    },
+    "./macos/Accelerate": {
+      "types": "./dist/macos/Accelerate.d.ts",
+      "default": "./dist/macos/Accelerate.js"
+    },
+    "./windows/ws2_32": {
+      "types": "./dist/windows/ws2_32.d.ts",
+      "default": "./dist/windows/ws2_32.js"
     }
   },
   "files": [

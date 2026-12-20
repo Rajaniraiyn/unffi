@@ -6,6 +6,7 @@ deno = "2.9.9"
 # macOS uses Xcode's SDK and system dylibs. Windows uses system DLLs.
 zig = { version = "0.17.1", os = ["linux"] }
 "conda:libsqlite" = { version = "3.55.0", os = ["linux"] }
+"conda:libuuid" = { version = "2.42.4", os = ["linux"] }
 "conda:libzlib" = { version = "1.3.2", os = ["linux"] }
 
 [env]
