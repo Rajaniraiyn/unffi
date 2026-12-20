@@ -10,3 +10,46 @@ html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
 }
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+}
+
+:root {
+  --color-fd-background: #fff;
+  --color-fd-foreground: #171717;
+  --color-fd-card: #fafafa;
+  --color-fd-muted-foreground: #606060;
+  --color-fd-border: #eaeaea;
+}
+.dark {
+  --color-fd-background: #090909;
+  --color-fd-foreground: #ededed;
+  --color-fd-card: #111;
+  --color-fd-muted-foreground: #a1a1a1;
+  --color-fd-border: #282828;
+}
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+.prose :is(h2, h3, h4) {
+  font-weight: 550;
+  letter-spacing: -0.035em;
+}
+.prose {
+  font-size: 0.96rem;
+  line-height: 1.7;
+}
+#nd-sidebar {
+  background: var(--color-fd-background);
+}
+
+@media (max-width: 740px) {
+  .prose pre:not(:has(.twoslash-popup-container)) {
+    width: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

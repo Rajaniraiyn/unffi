@@ -13,12 +13,20 @@ function NpmIcon() {
 export function baseOptions(): BaseLayoutProps {
   return {
     nav: {
-      title: appName,
+      title: (
+        <span className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M10 6 2 16l8 10M22 6l8 10-8 10M19 3l-6 26" stroke="currentColor" strokeWidth="3.2" />
+          </svg>
+          {appName}
+        </span>
+      ),
     },
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
     links: [
       { text: 'Docs', url: '/docs' },
-      { text: 'Agent skill', url: '/docs/agents' },
+      { text: 'Bindings', url: '/#bindings' },
+      { text: 'Agents', url: '/docs/agents' },
       {
         type: 'icon',
         label: 'npm',

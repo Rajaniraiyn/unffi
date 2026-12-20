@@ -10,7 +10,7 @@ unffi loads [Koffi](https://koffi.dev) when native FFI is unavailable or a schem
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./libmath.dylib', {
+await using lib = await dlopen('./libmath.dylib', {
   add: { args: [t.i32, t.i32], returns: t.i32 },
   sqrt: { args: [t.f64], returns: t.f64 },
 })
@@ -114,7 +114,7 @@ koffi runs async calls on its own worker pool:
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./codec.dylib', {
+await using lib = await dlopen('./codec.dylib', {
   encode: { args: [t.buffer, t.i32], returns: t.i32, async: true },
 })
 

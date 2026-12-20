@@ -1,0 +1,57 @@
+---
+title: Library lifetime
+description: Release handles when calls and callbacks have finished.
+---
+
+Use `using` for synchronous handles. `await using` works across adapters and also runs cleanup if the block throws.
+
+```ts
+import { dlopen, t } from 'unffi'
+
+await using math = await dlopen('./math', {
+  add: { args: [t.i32, t.i32], returns: t.i32 },
+})
+console.log(math.symbols.add(20, 22))
+```
+
+Finish pending calls and stop native callbacks before leaving scope. Disposal does not wait for work in flight.
+
+## Manual disposal
+
+If your runtime cannot parse `using`, call a disposal symbol in `finally`. Both symbols release the handle at most once.
+
+```ts
+import { dlopen, t } from 'unffi'
+
+const lib = await dlopen('./math', {
+  add: { args: [t.i32, t.i32], returns: t.i32 },
+})
+try {
+  lib.symbols.add(1, 2)
+} finally {
+  await lib[Symbol.asyncDispose]()
+}
+```
+
+## Find undisposed libraries
+
+Track each newly opened handle once. The tracker returns the original handle.
+
+```ts
+import { dlopen, t } from 'unffi'
+import { createLibraryTracker } from 'unffi/diagnostics'
+
+const tracker = createLibraryTracker((name) => console.warn('Missing disposal', name))
+{
+  await using math = tracker.track(
+    await dlopen('./math', {
+      add: { args: [t.i32, t.i32], returns: t.i32 },
+    }),
+    'math',
+  )
+  console.log(math.symbols.add(20, 22)) // 42
+}
+console.log(tracker.pending()) // []
+```
+
+`pending()` lists reachable disposers. Keep the tracker alive to receive warnings. Garbage collection may never run, and the tracker never unloads libraries.

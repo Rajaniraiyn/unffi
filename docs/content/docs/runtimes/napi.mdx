@@ -1,6 +1,6 @@
 ---
-title: NAPI (`.node` addons)
-description: Loading native Node-API addons (.node files) via unffi's unified interface.
+title: Node-API addons
+description: Load JavaScript exports from a compiled .node file.
 ---
 
 A Node-API addon exports JavaScript functions. Its schema selects exports and declares their types. The adapter passes JavaScript values directly.
@@ -10,7 +10,7 @@ A Node-API addon exports JavaScript functions. Its schema selects exports and de
 ```ts twoslash
 import { dlopen, t } from 'unffi/napi'
 
-const addon = await dlopen('./my-addon.node', {
+await using addon = await dlopen('./my-addon.node', {
   hello: { args: [], returns: t.cstring },
   add: { args: [t.i32, t.i32], returns: t.i32 },
 })
@@ -25,16 +25,7 @@ const sum = addon.symbols.add(3, 4)
 
 Node and Deno route `.node` paths through the addon adapter, which calls `process.dlopen`. Deno requires `--allow-ffi`. Use `unffi/napi` explicitly on Bun.
 
-## Loading `.node` addons compiled with napi-rs
-
-```ts twoslash
-import { dlopen, t } from 'unffi/napi'
-// addon built with napi-rs exports { hello, add }
-await using lib = await dlopen('./native-addon.node', {
-  hello: { args: [], returns: t.cstring },
-  add: { args: [t.i32, t.i32], returns: t.i32 },
-})
-```
+The same adapter works with addons built using napi-rs.
 
 ## Lifecycle
 

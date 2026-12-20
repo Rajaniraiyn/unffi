@@ -1,0 +1,70 @@
+---
+title: Bundler plugins
+description: Configure virtual modules or use the binding generator in your own build.
+---
+
+For a local C source, [import it directly](/docs/binding-generation). Use a virtual module when the build controls the header path and library candidates.
+
+## Virtual modules
+
+```sh
+bun add -d 'unplugin@^3.8.0'
+```
+
+```ts title="vite.config.ts"
+import { vite as unffi } from 'unffi/unplugin'
+
+export default {
+  plugins: [
+    unffi({
+      entries: [
+        {
+          name: 'math',
+          header: './native/math.h',
+          libraryNames: ['./native/libmath'],
+        },
+      ],
+    }),
+  ],
+}
+```
+
+```ts
+import { openMath } from 'virtual:unffi/bindings/math'
+
+await using math = await openMath()
+```
+
+The plugin exports adapters for Vite, Rollup, Rolldown, Webpack, Rspack, Rsbuild, esbuild, Bun, Farm and Unloader.
+
+Local source imports are enabled by default. Use `direct: false` to disable them, or use `direct: { includeDirs: [...], defines: {...} }`
+with the same options as the mapper. Bundler include paths are relative to the build working directory.
+Omit `entries` for direct imports.
+
+## Entry options
+
+| Option         | Description                                                         |
+| -------------- | ------------------------------------------------------------------- |
+| `name`         | Virtual module name, used in `virtual:unffi/bindings/<name>`.       |
+| `header`       | Path to the `.h` or `.hpp` file.                                    |
+| `libraryNames` | Library candidates passed to the generated `open*()` helper.        |
+| `includeDirs`  | Extra header include directories.                                   |
+| `defines`      | Preprocessor definitions.                                           |
+| `platform`     | Optional platform hint: `macos`, `linux`, `windows`, or `portable`. |
+| `env`          | Optional `UNFFI_*_PATH` override name.                              |
+
+## Custom build tools
+
+`transformSource` from `unffi/generator` accepts a file name, source text, options and
+an output format. It returns generated code, TypeScript identifier spans, a source map and parser diagnostics.
+Forward `output.text` and `output.map` to your bundler or use `inlineSource(output)`
+from the same entry for a standalone module. Source maps include the native source.
+Keep them private when shipping a closed-source library. Missing exports reported by
+name include the declaration's file, line and column. The default
+format is TypeScript. Use JavaScript when the bundler expects executable code.
+
+```ts
+import { transformSource } from 'unffi/generator'
+
+const { text, diagnostics } = transformSource('math.h', 'int add(int, int);', {}, 'javascript')
+```

@@ -1,16 +1,16 @@
 ---
-title: Binding generation
-description: Generate typed modules from C and C++ headers.
+title: Import C and C++
+description: Generate typed bindings and package native libraries with your app.
 ---
 
-UnFFI can generate binding modules from project-local `.h` and `.hpp` files. The same generator core backs shipped OS bindings and the `unffi/unplugin` integration.
+## Build with Bun
 
-## Build native code with your app
+Install Clang and the plugin dependencies. Only compile sources you trust.
 
-Use `with { type: 'ffi' }` for local C ABI imports. With `compile: true`, the
-plugin builds a shared library for the build host and supplies the path to `open()`.
-Enable compilation only for trusted sources. The TypeScript mapper reads C declarations
-without building or running the implementation.
+```sh
+bun add unffi
+bun add -d unplugin
+```
 
 ```c title="math.c"
 int add(int a, int b) { return a + b; }
@@ -34,14 +34,61 @@ await Bun.build({
 })
 ```
 
-Install `unffi` and `unplugin`, put Clang on PATH and run `bun build.ts`.
-Bun's file loader embeds the shared library in the standalone executable.
-Build for the deployment OS and architecture. Linked system libraries must
-still be present on the destination.
+```sh
+bun build.ts
+./app
+# 42
+```
 
-For this example set `compilerOptions.customConditions` to `["bun"]` and
-`contentMappers` to `[{ "package": "unffi", "options": { "compile": true } }]`.
-This gives the editor the same zero-argument opener as the build.
+`compile: true` builds for the host OS and architecture. Bun embeds the shared library in the executable. The destination still needs any linked system libraries.
+
+## Editor setup
+
+TypeScript 7.1 [content mappers](https://www.typescriptlang.org/docs/handbook/content-mappers/introduction.html) read unsaved code and map symbols back to C declarations. Put Node and Clang on your editor's PATH.
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "preserve",
+    "customConditions": ["bun"],
+    "strict": true,
+    "noEmit": true
+  },
+  "contentMappers": [{ "package": "unffi", "options": { "compile": true } }]
+}
+```
+
+Run `bun check --runExternalCode` in a trusted workspace. In VS Code, use TypeScript 7.1 or later and enable external code for the workspace. Hover over `add` to see its signature or use Go to Definition to open `math.c`.
+
+The mapper never builds or runs your native source. Its `compile` setting tells TypeScript that `open()` takes no path. Omit it for a prebuilt library.
+
+<Accordions>
+<Accordion title="Extensions, include paths and defines">
+
+The mapper accepts `.h`, `.c`, `.hh`, `.hpp`, `.hxx`, `.cc`, `.cpp` and `.cxx`.
+It treats `.h` as C by default. For C++ headers use C linkage for exported functions.
+Narrow the extension list when another mapper handles some of these files.
+
+```json
+{
+  "contentMappers": [
+    {
+      "package": "unffi",
+      "extensions": [".h", ".c"],
+      "options": { "includeDirs": ["native/include"], "defines": { "USE_MATH": 1 } }
+    }
+  ]
+}
+```
+
+The mapper reads unsaved source text and resolves include directories from the config directory.
+Only declarations in the imported file become bindings. Reopen the file after changing an included header.
+
+</Accordion>
+</Accordions>
+
+## Source files
 
 | Import                              | Implementation                      | Build tool                  |
 | ----------------------------------- | ----------------------------------- | --------------------------- |
@@ -59,6 +106,8 @@ Set `compile: { env: { CC: 'clang', CXX: 'clang++' } }` to pass process environm
 overrides. The build also accepts `RUSTC` and `ZIG`. Rollup and esbuild emit the
 native asset beside the ESM entry. Use an output directory with a flat layout and
 ship the shared library with the JS file. For esbuild use `outdir` and `write: true`.
+
+See [bundler plugins](/docs/guides/plugins) for virtual modules and custom builds.
 
 ## Open an existing library
 
@@ -85,153 +134,21 @@ math.symbols.scale(values, values.length)
 console.log(values[1], math.symbols.add(20, 22)) // 4 42
 ```
 
-Run one of these commands from the directory containing the library. The Node example
-uses [synchronous module hooks](https://nodejs.org/api/module.html#moduleregisterhooksoptions)
-and a version that can run TypeScript and explicit resource management, such as Node 26.
+Use the Bun or Node 26 loader to supply the binding at runtime.
 
 ```sh
 bun --preload unffi/register main.ts
 node --import unffi/register main.ts
 ```
 
-The loader needs Clang on PATH. For deployment without Clang, bundle the app first.
-The Node loader requires the attribute. Bun runtime plugins and some bundlers only
-expose file paths, so enabling the loader opts local sources with supported extensions
-into binding generation. No loader is installed by importing `unffi` alone.
+The loader needs Clang. Bundle ahead of time to deploy without it. Node requires the `ffi` attribute. Some hosts only expose paths, so the plugin also handles local source files by extension.
 
-### Ownership and fast paths
+## Types and ownership
 
-The generated opener returns the active adapter's handle directly. Use `using math = open('./math')`
-with synchronous Bun or Node bindings and matching TypeScript resolution. For a Bun project using
-`module: "preserve"`, add `"customConditions": ["bun"]` to `compilerOptions`. The
-`await using` example also works with asynchronous openers. Finish pending calls before leaving scope.
+Pass a typed array for a numeric pointer, a `Uint8Array` for writable `char *` and a string for `const char *`. Keep buffers alive for as long as native code uses them. [Finish pending calls](/docs/guides/lifecycle) before leaving the block.
 
-Direct imports infer typed views for single pointers to known numeric scalars.
-A writable `char *` takes a `Uint8Array` and `const char *` takes a string.
-Pass the correct length and keep the view alive while native code uses it.
-Raw handles and multiple pointer levels need explicit ownership information.
-Import `schema` alongside `open` to select symbols or customize signatures before calling `dlopen`.
-
-## TypeScript 7.1 and editor support
-
-Install UnFFI and make Node and Clang available on your editor's PATH. Add
-[`contentMappers`](https://www.typescriptlang.org/docs/handbook/content-mappers/introduction.html)
-at the top level of the consuming project's config.
-
-```json title="tsconfig.json"
-{
-  "compilerOptions": {
-    "target": "esnext",
-    "module": "preserve",
-    "strict": true,
-    "noEmit": true
-  },
-  "contentMappers": [{ "package": "unffi" }]
-}
-```
-
-Use `bun check --runExternalCode` in a trusted project. In VS Code, use a TypeScript
-7.1 or later language server, trust the workspace and allow content mappers
-(`js/ts.contentMappers.enabled`). Hover over a call to see its signature or use
-Go to Definition on a symbol to jump to its C declaration.
-
-The mapper accepts `.h`, `.c`, `.hh`, `.hpp`, `.hxx`, `.cc`, `.cpp` and `.cxx`.
-It treats `.h` as C by default. For C++ headers use C linkage for exported functions.
-Narrow the extension list when another mapper handles some of these files.
-
-```json
-{
-  "contentMappers": [
-    {
-      "package": "unffi",
-      "extensions": [".h", ".c"],
-      "options": { "includeDirs": ["native/include"], "defines": { "USE_MATH": 1 } }
-    }
-  ]
-}
-```
-
-The mapper reads unsaved source text and resolves include directories from the config directory.
-Only functions declared in the imported file become bindings. Changes to included headers may
-require reopening the source. The mapper provides types and navigation. Execution needs a
-loader or bundler plugin and a compiled library.
-
-## Custom build tools
-
-`transformSource` from `unffi/generator` accepts a file name, source text, options and
-an output format. It returns generated code, TypeScript identifier spans, a source map and parser diagnostics.
-Forward `output.text` and `output.map` to your bundler or use `inlineSource(output)`
-from the same entry for a standalone module. Source maps include the native source.
-Keep them private when shipping a closed-source library. Missing exports reported by
-name include the declaration's file, line and column. The default
-format is TypeScript. Use JavaScript when the bundler expects executable code.
-
-```ts
-import { transformSource } from 'unffi/generator'
-
-const { text, diagnostics } = transformSource('math.h', 'int add(int, int);', {}, 'javascript')
-```
-
-## Bundler plugin
-
-Install Clang and the optional bundler peer to generate virtual modules. Applications that only call native libraries can omit both.
-
-```sh
-bun add -d 'unplugin@^3.8.0'
-```
-
-```ts title="vite.config.ts"
-import { vite as unffi } from 'unffi/unplugin'
-
-export default {
-  plugins: [
-    unffi({
-      entries: [
-        {
-          name: 'math',
-          header: './native/math.h',
-          libraryNames: ['./native/libmath'],
-        },
-      ],
-    }),
-  ],
-}
-```
-
-```ts
-import { openMath } from 'virtual:unffi/bindings/math'
-
-await using math = await openMath()
-```
-
-The plugin exports adapters for Vite, Rollup, Rolldown, Webpack, Rspack, Rsbuild, esbuild, Bun, Farm and Unloader.
-
-Local source imports are enabled by default. Use `direct: false` to disable them, or use `direct: { includeDirs: [...], defines: {...} }`
-with the same options as the mapper. Bundler include paths are relative to the build working directory.
-The `entries` list is optional when using only direct imports. Use a virtual entry when the library
-path, environment overrides and fallback names belong in the build configuration.
-
-## Entry options
-
-| Option         | Description                                                         |
-| -------------- | ------------------------------------------------------------------- |
-| `name`         | Virtual module name, used in `virtual:unffi/bindings/<name>`.       |
-| `header`       | Path to the `.h` or `.hpp` file.                                    |
-| `libraryNames` | Library candidates passed to the generated `open*()` helper.        |
-| `includeDirs`  | Extra header include directories.                                   |
-| `defines`      | Preprocessor definitions.                                           |
-| `platform`     | Optional platform hint: `macos`, `linux`, `windows`, or `portable`. |
-| `env`          | Optional `UNFFI_*_PATH` override name.                              |
-
-## Parser model
-
-The generator asks Clang for a JSON AST, maps supported C ABI types to `t.*` tokens, and emits JavaScript virtual modules with schemas and `open*()` helpers.
+Import `schema` alongside `open` to select symbols before calling `dlopen`.
 
 The parser follows local typedefs, recognizes fixed-width integers and uses 32-bit C `long` on Windows. It maps `char **` to `t.pointer` and `typedef int (*transform)(int)` to `t.fn([t.i32], t.i32)`. Generated callbacks support 8-, 16- and 32-bit integers and floating-point types. The result may also be `void`.
 
-Unsupported shapes are skipped instead of guessed: C++ classes, templates, Objective-C messaging, COM vtables, variadic functions, bitfields, and ownership-heavy structs need explicit wrappers.
-
-<Callout type="warn">
-  Generated bindings are only as safe as the native symbols you choose. Start with scalar, `cstring`, and
-  caller-owned `buffer` APIs.
-</Callout>
+Wrap C++ classes, templates, variadic functions, bitfields and complex structs in a C API before generating bindings.

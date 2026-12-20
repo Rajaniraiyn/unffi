@@ -1,197 +1,110 @@
 ---
 title: Getting started
-description: Call any native library with a C ABI from JavaScript in a few lines.
+description: Call a function from your operating system. No compiler required.
 ---
 
-This example compiles a C library and calls it from TypeScript. You can use the same approach for Rust, Go or Zig libraries with a C ABI.
+## Install
 
-<Steps>
-
-<Step>
-
-### Install
-
-<Tabs items={['bun', 'pnpm', 'npm', 'yarn']}>
-
-<Tab value="bun">```sh bun add unffi ```</Tab>
-
-<Tab value="pnpm">```sh pnpm add unffi ```</Tab>
-
-<Tab value="npm">```sh npm install unffi ```</Tab>
-
-<Tab value="yarn">```sh yarn add unffi ```</Tab>
-
-</Tabs>
-
-Bun and Deno include native FFI. Node 26.3 and later can use experimental native FFI. Earlier Node versions use the optional Koffi dependency. If you skipped optional packages, install it with `npm install koffi`.
-
-</Step>
-
-<Step>
-
-### Build a shared library
-
-You need a `.dylib` (macOS), `.so` (Linux), or `.dll` (Windows). Any language that exports a C ABI works.
-
-```c title="math.c"
-int add(int a, int b) { return a + b; }
-const char* greeting(void) { return "Hello"; }
-```
+<Tabs items={['Bun', 'npm', 'pnpm', 'Yarn', 'Deno']} groupId="package-manager">
+<Tab value="Bun">
 
 ```sh
-clang -shared -fPIC -o math.dylib math.c   # macOS
-clang -shared -fPIC -o math.so   math.c    # Linux
+bun add unffi
 ```
 
-See [Tutorials](/docs/tutorials/rust) for Rust and Go examples.
+</Tab>
+<Tab value="npm">
 
-</Step>
-
-<Step>
-
-### Open it
-
-Hover over the variables to inspect the inferred types.
-
-```ts twoslash title="main.ts"
-import { dlopen, t } from 'unffi'
-
-await using lib = await dlopen('./math', {
-  add: { args: [t.i32, t.i32], returns: t.i32 },
-  greeting: { args: [], returns: t.cstring },
-})
-
-const sum = lib.symbols.add(2, 3)
-//    ^?
-
-const hello = lib.symbols.greeting()
-//    ^?
+```sh
+npm install unffi
 ```
 
-The return types are `number` for `add` and `string` for `greeting`.
+</Tab>
+<Tab value="pnpm">
 
-</Step>
+```sh
+pnpm add unffi
+```
 
-</Steps>
+</Tab>
+<Tab value="Yarn">
 
-## Built-in system bindings
+```sh
+yarn add unffi
+```
 
-You do not always need to write a schema yourself. UnFFI ships focused OS bindings for common native libraries:
+</Tab>
+<Tab value="Deno">
+
+```sh
+deno add npm:unffi
+```
+
+</Tab>
+</Tabs>
+
+Use Bun 1.5+, Deno or Node.js 26 for the examples. Earlier Node versions need [Koffi](/docs/runtimes/koffi) and may need to [dispose handles manually](/docs/guides/lifecycle).
+
+## Call a function
+
+Choose your operating system and save the example as `main.ts`.
+
+<Tabs items={['Linux', 'macOS', 'Windows']} groupId="platform">
+<Tab value="Linux">
 
 ```ts
-import { openCoreFoundation } from 'unffi/macos/CoreFoundation'
-import { openLibc } from 'unffi/linux/libc'
+import { openLibm } from 'unffi/linux/libm'
+
+await using math = await openLibm()
+console.log(math.symbols.hypot(3, 4)) // 5
+```
+
+</Tab>
+<Tab value="macOS">
+
+```ts
+import { openLibSystem } from 'unffi/macos/libSystem'
+
+await using lib = await openLibSystem()
+console.log(lib.symbols.strlen('hello')) // 5n
+```
+
+</Tab>
+<Tab value="Windows">
+
+```ts
 import { openKernel32 } from 'unffi/windows/kernel32'
+
+await using lib = await openKernel32()
+console.log(lib.symbols.lstrlenA('hello')) // 5
 ```
 
-These modules use the same schema inference and `await using` lifecycle as manual `dlopen`. See [System libraries](/docs/system-libraries) for the platform reference.
+</Tab>
+</Tabs>
 
-## Lifecycle
+## Run it
 
-`dlopen` returns an [`AsyncDisposable`](https://github.com/tc39/proposal-explicit-resource-management). The `await using` statement closes the handle when the block exits, even on throw.
+<Tabs items={['Bun', 'Node.js', 'Deno']}>
+<Tab value="Bun">
+```sh
+bun main.ts
+````
 
-```ts
-{
-  await using lib = await dlopen('./math', {
-    add: { args: [t.i32, t.i32], returns: t.i32 },
-  })
-  lib.symbols.add(1, 2)
-}
+</Tab>
+<Tab value="Node.js">
+```sh
+node main.ts
 ```
 
-If your runtime cannot parse `using`, dispose the handle in a `finally` block.
-
-```ts
-const lib = await dlopen('./math', {
-  add: { args: [t.i32, t.i32], returns: t.i32 },
-})
-try {
-  lib.symbols.add(1, 2)
-} finally {
-  await lib[Symbol.asyncDispose]()
-}
+</Tab>
+<Tab value="Deno">
+```sh
+deno run --allow-ffi --allow-env --allow-read main.ts
 ```
 
-Both `lib[Symbol.dispose]()` and `await lib[Symbol.asyncDispose]()` release the handle at most once. Finish pending calls and stop native callbacks before leaving the scope. Disposal does not wait for work in flight.
+</Tab>
+</Tabs>
 
-### Find undisposed libraries
+`await using` releases the library when the scope ends. Finish pending calls before leaving the scope.
 
-Import the optional tracker in tests or development. Track a freshly opened UnFFI handle once, before handing it to other code. The tracker returns the original handle and leaves its native functions untouched.
-
-```ts
-import { createLibraryTracker } from 'unffi/diagnostics'
-
-const tracker = createLibraryTracker((name) => console.warn('Missing disposal', name))
-{
-  await using math = tracker.track(
-    await dlopen('./math', {
-      add: { args: [t.i32, t.i32], returns: t.i32 },
-    }),
-    'math',
-  )
-  console.log(math.symbols.add(20, 22)) // 42
-}
-console.log(tracker.pending()) // []
-```
-
-Use `pending()` to check which disposers are still reachable at the end of a test. Keep the tracker alive for as long as you want reports. Garbage collection may never deliver a warning. The tracker never unloads a library because native code may still hold callback pointers.
-
-## Passing callbacks
-
-Put `t.fn([...argTypes], returnType)` in the schema where a function pointer argument is expected. Pass a plain JS function at the call site. UnFFI wraps it automatically.
-
-```ts twoslash
-import { dlopen, t } from 'unffi'
-
-const lib = await dlopen('./sorter.dylib', {
-  sort: {
-    args: [t.buffer, t.i32, t.fn([t.i64, t.i64], t.i32)],
-    returns: t.void,
-  },
-})
-
-const items = new BigInt64Array([3n, 1n, 4n, 1n, 5n, 9n])
-lib.symbols.sort(items, items.length, (a, b) => {
-  //                                   ^?
-  return a < b ? -1 : a > b ? 1 : 0
-})
-```
-
-The comparator's `a` and `b` are typed as `bigint` because they correspond to `t.i64`.
-
-<Callout type="warn">
-  The callback must stay alive for as long as native code might invoke it. Closing the library while a
-  callback is in use is undefined behaviour.
-</Callout>
-
-## Async calls
-
-Set `async: true` for a promise result. Whether the call leaves the JS thread [depends on the backend](/docs/guides/async).
-
-```ts twoslash
-import { dlopen, t } from 'unffi'
-
-const lib = await dlopen('./codec.dylib', {
-  compress: { args: [t.buffer, t.i32], returns: t.i32, async: true },
-})
-
-const inputBuf = new Uint8Array(1024)
-const outLen = await lib.symbols.compress(inputBuf, inputBuf.byteLength)
-//    ^?
-```
-
-## Zero-copy buffers
-
-Use `t.buffer` for `TypedArray` arguments. UnFFI passes the backing memory pointer directly, no copy.
-
-```ts twoslash
-import { dlopen, t } from 'unffi'
-
-const lib = await dlopen('./fill.dylib', {
-  fill: { args: [t.buffer, t.i32], returns: t.void },
-})
-
-const buf = new Uint8Array(1024)
-lib.symbols.fill(buf, buf.byteLength)
-// buf is mutated in-place by native code
-```
+[Browse system bindings](/#bindings) or [import your own C code](/docs/binding-generation).

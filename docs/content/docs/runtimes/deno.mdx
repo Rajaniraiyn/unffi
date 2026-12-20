@@ -3,11 +3,9 @@ title: Deno
 description: Configure permissions and use pointers, structs and nonblocking calls.
 ---
 
-unffi on Deno wraps `Deno.dlopen`. Scalar calls use V8's fast API path and compile to near-native after warmup.
-
 ## Permissions
 
-Deno gates FFI access. Pass `--allow-ffi` (or a path to scope it):
+Grant FFI access to all libraries or restrict it to a specific file.
 
 ```sh
 deno run --allow-read=. --allow-ffi main.ts
@@ -21,7 +19,7 @@ Without it, `dlopen` throws a descriptive error with a link to the Deno FFI docs
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./libmath.dylib', {
+await using lib = await dlopen('./libmath.dylib', {
   add: { args: [t.i32, t.i32], returns: t.i32 },
   sqrt: { args: [t.f64], returns: t.f64 },
 })
@@ -34,26 +32,26 @@ const root = lib.symbols.sqrt(2.0)
 
 ## Pointer-sized integers
 
-Use `t.deno.usize` / `t.deno.isize` for `size_t` / `ssize_t`. They always return `bigint`:
+Use `t.deno.usize` / `t.deno.isize` for `size_t` / `ssize_t`. Both represent pointer-sized integers as `bigint`.
 
 ```ts
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./alloc.dylib', {
-  malloc: { args: [t.deno.usize], returns: t.pointer },
+await using lib = await dlopen('./strings.dylib', {
+  strlen: { args: [t.cstring], returns: t.deno.usize },
 })
 
-const ptr = lib.symbols.malloc(256n) // bigint | null
+lib.symbols.strlen('hello') // 5n
 ```
 
 ## Zero-copy buffers
 
-Pass a `TypedArray` where `t.buffer` is expected:
+Use `t.buffer` to let C write into a typed array.
 
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./fill.dylib', {
+await using lib = await dlopen('./fill.dylib', {
   fill: { args: [t.buffer, t.i32], returns: t.void },
 })
 
@@ -62,12 +60,13 @@ lib.symbols.fill(buf, buf.byteLength)
 // buf is populated in-place
 ```
 
-For an offset pointer or long-lived pointer:
+Keep the backing array alive while its pointer is in use. Only read a C string from a NUL-terminated buffer.
 
 ```ts
-const p = t.deno.ptrOf(buf) // Deno.PointerValue from TypedArray
+const bytes = new Uint8Array([65, 0])
+const p = t.deno.ptrOf(bytes)
 t.deno.readCString(p) // decode NUL-terminated string
-t.deno.readArrayBuffer(p, byteLen) // read raw bytes
+t.deno.readArrayBuffer(p, bytes.byteLength) // read raw bytes
 ```
 
 ## Structs by value
@@ -80,7 +79,7 @@ import { dlopen, t } from 'unffi'
 // struct Point { float x; float y; }  →  8 bytes
 const Point = t.deno.struct([t.f32, t.f32])
 
-const lib = await dlopen('./geom.dylib', {
+await using lib = await dlopen('./geom.dylib', {
   length: { args: [Point], returns: t.f32 },
 })
 
@@ -96,7 +95,7 @@ lib.symbols.length(point) // → 5.0
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./codec.dylib', {
+await using lib = await dlopen('./codec.dylib', {
   encode: { args: [t.buffer, t.i32], returns: t.i32, async: true },
 })
 
@@ -109,7 +108,7 @@ const outLen = await lib.symbols.encode(new Uint8Array(1024), 1024)
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./sorter.dylib', {
+await using lib = await dlopen('./sorter.dylib', {
   sort: {
     args: [t.buffer, t.i32, t.fn([t.i32, t.i32], t.i32)],
     returns: t.void,
