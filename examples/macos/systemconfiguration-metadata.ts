@@ -8,10 +8,7 @@
  * Run on macOS:
  *   bun examples/macos/systemconfiguration-metadata.ts
  */
-import {
-  systemConfigurationLibraryPaths,
-  systemConfigurationSchema,
-} from 'unffi/macos/SystemConfiguration'
+import { systemConfigurationLibraryPaths, systemConfigurationSchema } from 'unffi/macos/SystemConfiguration'
 
 if (process.platform !== 'darwin') {
   console.log('This example uses SystemConfiguration and only runs on macOS.')

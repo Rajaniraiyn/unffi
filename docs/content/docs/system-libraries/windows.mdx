@@ -40,9 +40,7 @@ const size = new Uint32Array([name.byteLength])
 const ok = advapi32.symbols.GetUserNameA(name, size)
 if (ok === 0) throw new Error('GetUserNameA failed')
 
-const username = new TextDecoder().decode(
-  name.subarray(0, Math.max(0, (size[0] ?? 1) - 1)),
-)
+const username = new TextDecoder().decode(name.subarray(0, Math.max(0, (size[0] ?? 1) - 1)))
 ```
 
 This uses the ANSI `A` variant. Keep inputs ASCII unless the binding explicitly documents a wide-string API.

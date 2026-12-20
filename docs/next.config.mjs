@@ -1,10 +1,10 @@
-import { createMDX } from 'fumadocs-mdx/next';
+import { createMDX } from 'fumadocs-mdx/next'
 
-const withMDX = createMDX();
+const withMDX = createMDX()
 
 // Served at the root of https://unffi.rajaniraiyn.dev. Set a path here to
 // deploy under a subpath instead.
-const basePath = '';
+const basePath = ''
 
 /** @type {import('next').NextConfig} */
 const config = {
@@ -20,6 +20,6 @@ const config = {
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
   },
-};
+}
 
-export default withMDX(config);
+export default withMDX(config)

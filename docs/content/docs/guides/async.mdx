@@ -1,77 +1,33 @@
 ---
-title: Async & nonblocking calls
-description: "Run slow native calls off the JS thread with async: true."
+title: Async calls
+description: Choose when to await a native function and when to move it to a worker.
 ---
 
-Mark a symbol `async: true` in the schema to run it on a thread pool. The bound function returns a `Promise` instead of a synchronous value.
+Set `async: true` to receive a promise. For a C function declared as
+`int count_bytes(const unsigned char *data, int length)`, the binding looks like this.
 
 ```ts twoslash
 import { dlopen, t } from 'unffi'
 
-const lib = await dlopen('./codec.dylib', {
-  compress:   { args: [t.buffer, t.i32], returns: t.i32, async: true },
-  decompress: { args: [t.buffer, t.i32, t.buffer, t.i32], returns: t.i32, async: true },
+await using lib = await dlopen('./codec', {
+  count_bytes: { args: [t.bytes, t.i32], returns: t.i32, async: true },
 })
 
-const result = lib.symbols.compress(new Uint8Array(0), 0)
+const input = new Uint8Array([1, 2, 3])
+const result = lib.symbols.count_bytes(input, input.byteLength)
 //    ^?
+console.log(await result)
 ```
 
-TypeScript infers `Promise<number>` from `async: true` and `returns: t.i32` — no annotations.
+## Which thread runs the call?
 
-## When to use it
+Deno uses nonblocking FFI and Koffi dispatches asynchronous calls to a worker pool.
+Bun, native Node FFI and WebAssembly can still block the calling thread. For long
+calls on these backends, open the library and run the work inside a dedicated worker.
 
-Async calls add overhead (thread pool dispatch, Promise allocation). Use when:
+## Buffer ownership
 
-- The native call blocks for >1ms (compression, hashing, image processing)
-- You want to keep the event loop responsive during CPU-intensive work
-- You're processing many items and want concurrent throughput via `Promise.all`
-
-For fast operations (integer math, simple lookups), synchronous calls are cheaper.
-
-## Concurrent throughput
-
-```ts
-const inputs: Uint8Array[] = /* ... */
-
-const results = await Promise.all(
-  inputs.map((buf) => lib.symbols.compress(buf, buf.byteLength))
-)
-```
-
-The native calls run concurrently on the thread pool. JS awaits all of them.
-
-## Per-runtime behaviour
-
-<Tabs items={['Bun', 'Deno', 'Node (koffi)']}>
-
-<Tab value="Bun">
-Uses `bun:ffi` `nonblocking: true`. Runs on Bun's libuv thread pool.
-</Tab>
-
-<Tab value="Deno">
-Uses `Deno.dlopen` `nonblocking: true`. Dispatches via Deno's async op system.
-</Tab>
-
-<Tab value="Node (koffi)">
-Uses koffi's async worker pool (`fn.async(..., callback)`). Wrapped in a `Promise` by unffi.
-</Tab>
-
-</Tabs>
-
-## Zero-copy with async
-
-`t.buffer` passes the backing pointer directly — no copy on input. Async calls work the same way:
-
-```ts
-const input = new Uint8Array(largeData)
-const output = new Uint8Array(maxOutputSize)
-
-// Neither buffer is copied — C reads input and writes output directly
-const written = await lib.symbols.compress(input, input.byteLength)
-// output[0..written] contains the compressed bytes
-```
-
-<Callout type="warn">
-Don't mutate or GC a `t.buffer` argument while an async call is in flight. The native thread holds a raw pointer to the backing memory.
-</Callout>
+Keep the library open and the input and output buffers alive until the promise settles.
+Wait before reusing a buffer that native code can write to. Check the library's thread
+safety rules before calling the same handle concurrently. If native code retains a
+pointer after returning, keep its owner alive until the library releases it.

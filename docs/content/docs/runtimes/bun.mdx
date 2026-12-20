@@ -1,9 +1,9 @@
 ---
 title: Bun
-description: Using unffi on Bun — bun:ffi, fast 64-bit ints, NAPI interop, zero-copy.
+description: Call native functions and pass buffers with bun:ffi.
 ---
 
-unffi on Bun uses `bun:ffi` directly. Symbols are JIT-compiled to native trampolines — no JS wrapper overhead per call.
+UnFFI passes simple synchronous calls through to `bun:ffi`. Bun 1.5 also handles UTF-8 strings without a JavaScript encoding step.
 
 ## Quick start
 
@@ -11,11 +11,11 @@ unffi on Bun uses `bun:ffi` directly. Symbols are JIT-compiled to native trampol
 import { dlopen, t } from 'unffi'
 
 const lib = await dlopen('./libmath.dylib', {
-  add:  { args: [t.i32, t.i32], returns: t.i32 },
-  sqrt: { args: [t.f64],        returns: t.f64 },
+  add: { args: [t.i32, t.i32], returns: t.i32 },
+  sqrt: { args: [t.f64], returns: t.f64 },
 })
 
-const sum  = lib.symbols.add(3, 4)
+const sum = lib.symbols.add(3, 4)
 //    ^?
 const root = lib.symbols.sqrt(2.0)
 //    ^?
@@ -23,7 +23,7 @@ const root = lib.symbols.sqrt(2.0)
 
 ## Fast 64-bit integers
 
-`t.i64` and `t.u64` always return `bigint`. If you know the value fits in a JS number (≤ 2^53), use the fast variant to skip BigInt allocation:
+`t.i64` and `t.u64` always return `bigint`. Choose them when you need a consistent result type.
 
 ```ts twoslash
 import { dlopen, t } from 'unffi'
@@ -36,17 +36,11 @@ const precise = lib.symbols.count()
 //    ^?
 ```
 
-On Bun, you can also use `t.bun.i64_fast` instead of `t.i64` — it returns `number | bigint`, skipping BigInt allocation when the value fits in a double.
-
-`t.i64` always gives `bigint`. `t.bun.i64_fast` gives `number | bigint` — skips BigInt allocation when the value fits.
-
-<Callout type="warn">
-`i64_fast` silently loses precision above 2^53. Only use it when values are bounded.
-</Callout>
+Use `t.bun.i64_fast` or `t.bun.u64_fast` for a `number` when the result fits safely and a `bigint` otherwise. Check the type before mixing the result with other numbers.
 
 ## Zero-copy buffers
 
-Use `t.buffer` for `TypedArray` arguments — unffi passes the backing pointer directly:
+Use `t.buffer` for `TypedArray` arguments. UnFFI passes the backing pointer directly:
 
 ```ts twoslash
 import { dlopen, t } from 'unffi'

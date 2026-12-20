@@ -3,7 +3,7 @@ title: Working with callbacks
 description: Pass JavaScript functions as native function pointers using t.fn.
 ---
 
-`t.fn(argTypes, returnType)` describes a C function pointer type. At the call site, pass a plain JS function — unffi creates the native trampoline automatically.
+`t.fn(argTypes, returnType)` describes a C function pointer type. At the call site, pass a plain JS function. UnFFI creates the native trampoline automatically.
 
 ## Basic callback
 
@@ -78,12 +78,13 @@ lib.symbols.set_logger((message) => {
 The callback trampoline is tied to the library. It stays alive until `lib.close()` is called.
 
 <Callout type="warn">
-If the native library may invoke a callback after the library is closed (e.g. a detached thread), you need to ensure `lib.close()` only happens after all callbacks have returned.
+  If the native library may invoke a callback after the library is closed (e.g. a detached thread), you need
+  to ensure `lib.close()` only happens after all callbacks have returned.
 </Callout>
 
 ## Multiple callbacks
 
-Each call to a symbol that takes a `t.fn` argument creates a new trampoline. If the native side only uses the latest callback (e.g. `set_logger`), the older trampolines are still held alive until `lib.close()`.
+Within one library, passing the same JS function and the same `t.fn` token reuses a registration. Each new closure gets a separate registration that remains alive until you close the library. Reuse a named function in hot loops.
 
 ```ts
 // Each call registers a new handler. Both stay alive until lib.close().
@@ -96,9 +97,8 @@ lib.symbols.set_logger((msg) => console.log('second:', msg))
 The JS function's return type must match the callback signature:
 
 ```ts
-const Comparator = t.fn([t.i32, t.i32], t.i32)
-
-lib.symbols.sort(buf, count, Comparator, (a, b) => {
-  return a - b  // must return number (i32)
+// The schema already specifies t.fn([t.i32, t.i32], t.i32).
+lib.symbols.sort(buf, count, (a, b) => {
+  return a - b // must return number (i32)
 })
 ```
