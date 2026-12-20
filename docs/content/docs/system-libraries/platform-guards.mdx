@@ -3,12 +3,14 @@ title: Platform guards
 description: Keep OS-specific bindings safe in cross-platform projects.
 ---
 
-System libraries only exist on their platform. Guard examples and tests before opening an OS-specific module.
+Static imports run before the body of a module. Check the platform first and use a dynamic import inside the matching branch.
 
 ```ts
-if (process.platform !== 'darwin') {
-  console.log('This example uses Security.framework and only runs on macOS.')
-  process.exit(0)
+import process from 'node:process'
+
+if (process.platform === 'linux') {
+  const { hypot } = await import('unffi/system/linux/libm')
+  console.log(hypot(3, 4)) // 5
 }
 ```
 
@@ -18,29 +20,27 @@ if (process.platform !== 'darwin') {
 | Linux    | `'linux'`          |
 | Windows  | `'win32'`          |
 
-For tests, use a skip guard:
-
-```ts
-const run = process.platform === 'linux' ? test : test.skip
-```
+In tests, put the import inside the test body so a skipped test never loads the library.
 
 ## Runtime requirements
 
-- Bun and Deno ship native FFI.
-- Node uses `node:ffi` where available, otherwise `koffi`.
-- Deno scripts that load libraries need `--allow-ffi`; examples that read overrides also need `--allow-env`.
-- None of these bindings run in the browser.
+Bun and Deno ship native FFI. Node uses `node:ffi` when available and falls back to Koffi. Deno may require `--allow-read` and `--allow-env` for path resolution in addition to `--allow-ffi`.
 
 ## Library path overrides
 
-Every shipped module accepts a direct override and an environment override:
-
-```ts
-await using libc = await openLibc('/lib/x86_64-linux-gnu/libc.so.6')
-```
+Set the environment variable before importing the shared module.
 
 ```sh
 UNFFI_LIBC_PATH=/lib/x86_64-linux-gnu/libc.so.6 bun app.ts
 ```
 
-macOS system libraries may live in the dyld shared cache. UnFFI accepts canonical framework paths such as `/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation` even when they are not visible as ordinary files.
+To open a specific file for one scope, pass its path to the opener.
+
+```ts
+import { openLibc } from 'unffi/linux/libc'
+
+await using libc = await openLibc('/lib/x86_64-linux-gnu/libc.so.6')
+console.log(libc.symbols.getpid())
+```
+
+See [path resolution](/docs/system-libraries/paths) for platform defaults.
