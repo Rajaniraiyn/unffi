@@ -38,3 +38,8 @@ zip.symbols.compress2(new Uint8Array(16), new Uint32Array(1), new Uint8Array(3),
 void zip.symbols.uncompress
 // @ts-expect-error Unknown symbol.
 pickSymbols(zlibSchema, 'missing')
+
+// The optional package is present in this checkout, so its own API stays typed.
+export const nativeSize: number = t.koffi.raw.sizeof('int')
+// @ts-expect-error Koffi type names must be strings or native type objects.
+t.koffi.raw.sizeof(42)

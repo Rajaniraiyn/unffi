@@ -82,7 +82,7 @@ console.log(math.symbols.hypot(3, 4)) // 5
 
 ## Dependency compatibility
 
-Koffi is an optional dependency. Older Node releases and schemas using Koffi extensions need it at runtime. Node with native FFI can load ordinary schemas without it.
+Koffi is an optional dependency. Older Node releases and schemas using Koffi extensions need it at runtime. Node with native FFI can load ordinary schemas without it. The Node declarations expose `t.koffi` when Koffi is installed.
 
 TypeScript (5.2 through 7) and Node declarations (18, 20, 22, 24 or 26) are optional peers for consumers. The repository uses Node 26 declarations to check the native FFI adapter. Bun builds JavaScript and declarations and runs the type checks.
 
