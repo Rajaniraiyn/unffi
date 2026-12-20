@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "node_modules/.cache/unffi/shared",
+    "types": ["node"]
+  },
+  "include": [
+    "src/paths.ts",
+    "src/adapters/napi.ts",
+    "src/types.ts",
+    "src/native-types.ts",
+    "src/system/**/*.ts",
+    "checks/shared.ts"
+  ],
+  "references": [
+    {
+      "path": "./tsconfig.core.json"
+    }
+  ]
+}

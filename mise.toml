@@ -32,6 +32,7 @@ run = [
   "bun tests/smoke/ffi.mjs",
   "bun tests/smoke/unplugin.mjs",
   "bun tests/smoke/bundles.mjs",
+  "bun tests/smoke/consumer.mjs",
 ]
 
 [tasks."test:node"]

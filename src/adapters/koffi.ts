@@ -1,5 +1,7 @@
 import { CallbackRegistry } from './callbacks.js'
 import { createRequire } from 'node:module'
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+/** @ts-ignore Consumers can omit the optional Koffi package when using native Node FFI. */
 import type koffi from 'koffi'
 import type { SymbolsSchema, InferLibrary } from '../define.js'
 import type { CCallback, CType, CTypeKind, CoreT } from '../types.js'
@@ -46,7 +48,10 @@ function brand<T>(native: NativeType): CType<T> {
   return ct
 }
 
-export interface KoffiT extends CoreT {
+// An unresolved optional import yields any. Only expose the extension with real types.
+export type KoffiT = string extends keyof typeof koffi ? CoreT : WithKoffi
+
+interface WithKoffi extends CoreT {
   readonly koffi: {
     /** UTF-16 string for Windows APIs that use wide strings (koffi `str16`). */
     readonly str16: CType<string>

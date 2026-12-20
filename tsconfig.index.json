@@ -1,0 +1,37 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "node_modules/.cache/unffi/index",
+    "types": ["node"]
+  },
+  "include": [
+    "self.d.ts",
+    "src/index.ts",
+    "src/runtime.ts",
+    "src/unplugin.ts",
+    "src/generator/**/*.ts",
+    "src/linux.ts",
+    "src/macos.ts",
+    "src/windows.ts",
+    "src/linux/**/*.ts",
+    "src/macos/**/*.ts",
+    "src/windows/**/*.ts"
+  ],
+  "references": [
+    {
+      "path": "./tsconfig.core.json"
+    },
+    {
+      "path": "./tsconfig.shared.json"
+    },
+    {
+      "path": "./tsconfig.bun.json"
+    },
+    {
+      "path": "./tsconfig.deno.json"
+    },
+    {
+      "path": "./tsconfig.node.json"
+    }
+  ]
+}

@@ -82,7 +82,7 @@ console.log(math.symbols.hypot(3, 4)) // 5
 
 ## Dependency compatibility
 
-Koffi is an optional dependency. Older Node releases and schemas using Koffi extensions need it at runtime. Node with native FFI can load ordinary schemas without it.
+Koffi is an optional dependency. Older Node releases and schemas using Koffi extensions need it at runtime. Node with native FFI can load ordinary schemas without it. The Node declarations expose `t.koffi` when Koffi is installed.
 
 TypeScript (5.2 through 7) and Node declarations (18, 20, 22, 24 or 26) are optional peers for consumers. The repository uses Node 26 declarations to check the native FFI adapter. Bun builds JavaScript and declarations and runs the type checks.
 
@@ -161,6 +161,12 @@ mise trust
 mise install
 mise run check
 ```
+
+Run `bun check` to check all projects or `bun check -p tsconfig.deno.json` to focus on one adapter.
+The core project checks scalar types, schemas and Wasm without runtime globals.
+The shared project covers native types, paths, system schemas and Node-API compatibility.
+Bun, Deno and Node each have their own adapter project. Only the test project combines all three sets of globals.
+The files in `checks/` verify that unsupported globals stay unavailable.
 
 Mise pins Bun, Node and Deno. On Linux it also installs Clang, SQLite and zlib through conda-forge. The Linux OS tests use those libraries unless you set `UNFFI_SQLITE3_PATH` or `UNFFI_ZLIB_PATH`. On macOS install the Xcode Command Line Tools. Windows uses system DLLs and needs Clang with the Windows SDK for the C fixture. Set `CC` to override the fixture compiler.
 
