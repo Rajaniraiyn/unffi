@@ -125,17 +125,22 @@
   "devDependencies": {
     "@types/bun": "^1.5.0",
     "@types/deno": "^2.7.1",
-    "@types/node": "^26.6.12"
+    "@types/node": "^26.6.12",
+    "unplugin": "^3.8.0"
   },
   "peerDependencies": {
     "@types/node": "^18 || ^20 || ^22 || ^24 || ^26",
-    "typescript": "^5.2 || ^6 || ^7"
+    "typescript": "^5.2 || ^6 || ^7",
+    "unplugin": "^3.8.0"
   },
   "peerDependenciesMeta": {
     "typescript": {
       "optional": true
     },
     "@types/node": {
+      "optional": true
+    },
+    "unplugin": {
       "optional": true
     }
   },
@@ -163,8 +168,5 @@
   "homepage": "https://github.com/Rajaniraiyn/unffi#readme",
   "bugs": {
     "url": "https://github.com/Rajaniraiyn/unffi/issues"
-  },
-  "dependencies": {
-    "unplugin": "^3.8.0"
   }
 }
