@@ -1,3 +1,4 @@
+import { genImport, genTypeImport, genSafeVariableName } from 'knitwork'
 import type { FunctionBinding, LibraryBinding } from './ir.js'
 
 export interface CodegenOptions {
@@ -9,24 +10,26 @@ export interface CodegenOptions {
 }
 
 export function generateLibraryModule(binding: LibraryBinding, options: CodegenOptions = {}): string {
-  const schemaName = options.schemaName ?? `${lowerFirst(binding.name)}Schema`
-  const pathsName = options.pathsName ?? `${lowerFirst(binding.name)}LibraryPaths`
-  const openName = options.openName ?? `open${upperFirst(binding.name)}`
+  const name = genSafeVariableName(binding.name)
+  const schemaName = options.schemaName ?? `${lowerFirst(name)}Schema`
+  const pathsName = options.pathsName ?? `${lowerFirst(name)}LibraryPaths`
+  const openName = options.openName ?? `open${upperFirst(name)}`
   const importPrefix = options.importPrefix ?? '.'
   const functions = binding.declarations.filter((item): item is FunctionBinding => item.kind === 'function')
   const platformOption = formatPlatformOption(binding.platform)
 
   const js = options.format === 'javascript'
+  const style = { singleQuotes: true }
   const imports = js
     ? [
-        `import { dlopen, t } from '${importPrefix}'`,
-        `import { resolveBindingLibraryPathSync } from '${importPrefix}/paths'`,
+        genImport(importPrefix, ['dlopen', 't'], style),
+        genImport(`${importPrefix}/paths`, ['resolveBindingLibraryPathSync'], style),
       ]
     : [
-        `import type { InferLibrary, SymbolsSchema } from '${importPrefix}/define.js'`,
-        `import { dlopen } from '${importPrefix}/runtime.js'`,
-        `import { resolveBindingLibraryPathSync } from '${importPrefix}/paths.js'`,
-        `import { t } from '${importPrefix}/types.js'`,
+        genTypeImport(`${importPrefix}/define.js`, ['InferLibrary', 'SymbolsSchema'], style),
+        genImport(`${importPrefix}/runtime.js`, ['dlopen'], style),
+        genImport(`${importPrefix}/paths.js`, ['resolveBindingLibraryPathSync'], style),
+        genImport(`${importPrefix}/types.js`, ['t'], style),
       ]
 
   return [
@@ -38,10 +41,7 @@ export function generateLibraryModule(binding: LibraryBinding, options: CodegenO
     js ? '}' : '} as const',
     '',
     `export const ${schemaName} = {`,
-    ...functions.map(
-      (fn) =>
-        `  ${quoteKey(fn.name)}: { args: [${fn.args.map((arg) => arg.type.tExpression).join(', ')}], returns: ${fn.returns.tExpression} },`,
-    ),
+    ...functions.map(schemaProperty),
     js ? '}' : '} as const satisfies SymbolsSchema',
     '',
     js
@@ -80,4 +80,9 @@ function lowerFirst(value: string): string {
 
 function upperFirst(value: string): string {
   return value.length === 0 ? value : `${value[0]!.toUpperCase()}${value.slice(1)}`
+}
+
+export function schemaProperty(fn: FunctionBinding): string {
+  const key = fn.name === '__proto__' ? "['__proto__']" : quoteKey(fn.name)
+  return `  ${key}: { args: [${fn.args.map((arg) => arg.type.tExpression).join(', ')}], returns: ${fn.returns.tExpression} },`
 }
