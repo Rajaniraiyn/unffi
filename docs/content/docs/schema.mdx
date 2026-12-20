@@ -39,28 +39,28 @@ const cb = t.fn([t.i32, t.i32], t.i32)
 
 ## Primitives
 
-| Type                   | C type                       | TypeScript                       |
-| ---------------------- | ---------------------------- | -------------------------------- |
-| `t.void`               | `void`                       | `undefined`                      |
-| `t.bool`               | `bool`                       | `boolean`                        |
-| `t.i8`                 | `int8_t`                     | `number`                         |
-| `t.u8`                 | `uint8_t`                    | `number`                         |
-| `t.i16`                | `int16_t`                    | `number`                         |
-| `t.u16`                | `uint16_t`                   | `number`                         |
-| `t.i32`                | `int32_t`                    | `number`                         |
-| `t.u32`                | `uint32_t`                   | `number`                         |
-| `t.i64`                | `int64_t`                    | `bigint`                         |
-| `t.u64`                | `uint64_t`                   | `bigint`                         |
-| `t.f32`                | `float`                      | `number`                         |
-| `t.f64`                | `double`                     | `number`                         |
-| `t.cstring`            | `const char*`                | `string` (UTF-8, NUL-terminated) |
-| `t.pointer`            | `void*`                      | `bigint \| null`                 |
-| `t.usize`              | `size_t` on a 64-bit ABI     | `bigint`                         |
-| `t.isize`              | `intptr_t` on a 64-bit ABI   | `bigint`                         |
-| `t.bytes`              | byte buffer argument         | `Uint8Array`                     |
-| `t.utf16`              | UTF-16 buffer argument       | `Uint16Array`                    |
-| `t.view<Int32Array>()` | signed 32-bit array argument | `Int32Array`                     |
-| `t.buffer`             | `void*`                      | `ArrayBufferView` (zero-copy)    |
+| Type                 | C type                       | TypeScript                       |
+| -------------------- | ---------------------------- | -------------------------------- |
+| `t.void`             | `void`                       | `undefined`                      |
+| `t.bool`             | `bool`                       | `boolean`                        |
+| `t.i8`               | `int8_t`                     | `number`                         |
+| `t.u8`               | `uint8_t`                    | `number`                         |
+| `t.i16`              | `int16_t`                    | `number`                         |
+| `t.u16`              | `uint16_t`                   | `number`                         |
+| `t.i32`              | `int32_t`                    | `number`                         |
+| `t.u32`              | `uint32_t`                   | `number`                         |
+| `t.i64`              | `int64_t`                    | `bigint`                         |
+| `t.u64`              | `uint64_t`                   | `bigint`                         |
+| `t.f32`              | `float`                      | `number`                         |
+| `t.f64`              | `double`                     | `number`                         |
+| `t.cstring`          | `const char*`                | `string` (UTF-8, NUL-terminated) |
+| `t.pointer`          | `void*`                      | `bigint \| null`                 |
+| `t.usize`            | `size_t` on a 64-bit ABI     | `bigint`                         |
+| `t.isize`            | `intptr_t` on a 64-bit ABI   | `bigint`                         |
+| `t.bytes`            | byte buffer argument         | `Uint8Array`                     |
+| `t.utf16`            | UTF-16 buffer argument       | `Uint16Array`                    |
+| `t.view(Int32Array)` | signed 32-bit array argument | `Int32Array`                     |
+| `t.buffer`           | `void*`                      | `ArrayBufferView` (zero-copy)    |
 
 **`t.cstring`** is decoded to a JS `string` on output. On input, unffi encodes the string to a temporary NUL-terminated buffer for the call's duration.
 
@@ -68,7 +68,7 @@ const cb = t.fn([t.i32, t.i32], t.i32)
 
 **`t.buffer`** passes the backing memory of a typed array or DataView directly to C.
 
-The view tokens constrain arguments at compile time. They do no conversion or bounds checking. Include a final zero code unit for a NUL-terminated UTF-16 string.
+Pass the constructor to `t.view(Int32Array)` to preserve the element type in the catalog. Use `t.view<Int32Array>()` for a type-only constraint. Both forms constrain arguments at compile time. They do no conversion or bounds checking. Include a final zero code unit for a NUL-terminated UTF-16 string.
 
 ## Reusable schemas
 
@@ -78,7 +78,7 @@ The view tokens constrain arguments at compile time. They do no conversion or bo
 import { defineSchema, pickSymbols, t, type InferArgs, type InferResult } from 'unffi'
 
 const math = defineSchema({
-  sum: { args: [t.view<Int32Array>(), t.usize], returns: t.isize },
+  sum: { args: [t.view(Int32Array), t.usize], returns: t.isize },
   sqrt: { args: [t.f64], returns: t.f64 },
 })
 const subset = pickSymbols(math, 'sum')

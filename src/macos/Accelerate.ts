@@ -9,8 +9,8 @@ export const accelerateLibraryPaths = {
 } as const
 
 // The unsuffixed CBLAS entry points use 32-bit counts and element strides.
-const single = t.view<Float32Array>()
-const double = t.view<Float64Array>()
+const single = t.view(Float32Array)
+const double = t.view(Float64Array)
 
 export const accelerateSchema = {
   cblas_sdot: { args: [t.i32, single, t.i32, single, t.i32], returns: t.f32 },

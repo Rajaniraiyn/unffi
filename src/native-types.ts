@@ -18,7 +18,7 @@ function word(kind: 'i64' | 'u64'): CType<bigint> {
   } as unknown as CType<bigint>
 }
 
-// The generic view constraint only exists in TypeScript.
+// Type-only views share a single token. A constructor also identifies the layout to tooling.
 const buffer = c<ArrayBufferView>('buffer')
 
 export const t: CoreT = {
@@ -26,7 +26,8 @@ export const t: CoreT = {
   usize: word('u64'),
   bytes: c<Uint8Array>('buffer'),
   utf16: c<Uint16Array>('buffer'),
-  view<View extends ArrayBufferView>() {
+  view<View extends ArrayBufferView>(type?: { readonly prototype: View; readonly name: string }) {
+    if (type) return { kind: 'buffer', viewName: type.name } as CType<View>
     return buffer as CType<View>
   },
   ...scalars,

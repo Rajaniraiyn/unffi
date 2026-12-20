@@ -8,7 +8,7 @@ export const brotliEncSchema = defineSchema({
   BrotliEncoderMaxCompressedSize: { args: [t.usize], returns: t.usize },
   // encoded_size[0] holds output capacity on entry and bytes written on success.
   BrotliEncoderCompress: {
-    args: [t.i32, t.i32, t.i32, t.usize, t.bytes, t.view<BigUint64Array>(), t.bytes],
+    args: [t.i32, t.i32, t.i32, t.usize, t.bytes, t.view(BigUint64Array), t.bytes],
     returns: t.i32,
   },
 })
