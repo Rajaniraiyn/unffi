@@ -1,10 +1,16 @@
-import { getLLMText, source } from '@/lib/source'
+import { getLLMText, guidePages } from '@/lib/source'
+import { absoluteUrl } from '@/lib/url'
 
-export const revalidate = false
+export const dynamic = 'force-static'
 
 export async function GET() {
-  const scan = source.getPages().map(getLLMText)
-  const scanned = await Promise.all(scan)
+  const pages = await Promise.all(guidePages().map(getLLMText))
+  const intro = `# UnFFI
 
-  return new Response(scanned.join('\n\n'))
+Typed native bindings for Bun, Deno and Node.js.
+
+[Guide index](${absoluteUrl('/llms.txt')}) · [Binding catalog](${absoluteUrl('/bindings.json')})\n`
+  return new Response([intro, ...pages].join('\n---\n\n'), {
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  })
 }
