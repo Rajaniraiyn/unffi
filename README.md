@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/unffi?style=flat-square)](https://www.npmjs.com/package/unffi) [![license](https://img.shields.io/npm/l/unffi?style=flat-square)](./LICENSE) [![CI](https://img.shields.io/github/actions/workflow/status/rajaniraiyn/unffi/ci.yml?style=flat-square&label=CI)](https://github.com/rajaniraiyn/unffi/actions)
 
-Universal FFI for Bun, Deno, and Node.js — one schema, runtime-native performance.
+Call native libraries from Bun, Deno and Node.js with a typed schema.
 
 ## Install
 
@@ -70,6 +70,12 @@ await using math = await dlopen('libm.so.6', pickSymbols(libmSchema, 'hypot', 'p
 console.log(math.symbols.hypot(3, 4)) // 5
 ```
 
+## Dependency compatibility
+
+Koffi is an optional dependency. Older Node releases and schemas using Koffi extensions need it at runtime. Node with native FFI can load ordinary schemas without it.
+
+TypeScript (5.2 through 7) and Node declarations (18, 20, 22, 24 or 26) are optional peers for consumers. The repository uses Node 26 declarations to check the native FFI adapter. Bun builds JavaScript and declarations and runs the type checks.
+
 ## Runtime-specific types
 
 Import `t` from `unffi` for runtime extensions. The `unffi/types` entry provides the shared core.
@@ -104,6 +110,8 @@ console.log(kernel32.symbols.GetCurrentProcessId())
 The generated surface is intentionally conservative: unsupported ABI shapes such as C++ classes, Objective-C messaging, COM vtables, variadic functions, bitfields, and ownership-heavy structs are skipped until `unffi` can model them safely.
 
 ## Header generation plugins
+
+Install the optional bundler peer with `bun add -d unplugin@^3.8.0`.
 
 `unffi/unplugin` uses Clang to generate JavaScript bindings from project-local `.h` and `.hpp` files. It exports adapters for Vite, Rollup, Rolldown, Webpack, Rspack, Rsbuild, esbuild, Bun, Farm and Unloader. Watch builds invalidate the cached module when the configured header changes.
 

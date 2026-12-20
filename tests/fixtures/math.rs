@@ -1,7 +1,7 @@
 // Compile:
 //   rustc --crate-type=cdylib -o /tmp/unffi_math_rs.dylib tests/fixtures/math.rs
 //
-// IMPORTANT: Rust panics must not unwind across FFI — use std::panic::catch_unwind
+// IMPORTANT: Rust panics must not unwind across FFI. Use std::panic::catch_unwind
 // in any fallible extern fn to avoid undefined behaviour.
 
 #[no_mangle] pub extern "C" fn add_i8 (a: i8,  b: i8 ) -> i8  { a + b }

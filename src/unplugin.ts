@@ -97,13 +97,13 @@ export const unplugin = createUnplugin<UnffiPluginOptions>((options) => {
   }
 })
 
-export const vite = unplugin.vite
-export const rollup = unplugin.rollup
-export const webpack = unplugin.webpack
-export const rspack = unplugin.rspack
-export const esbuild = unplugin.esbuild
-export const bun = unplugin.bun
-export const rsbuild = unplugin.rsbuild
-export const rolldown = unplugin.rolldown
-export const farm = unplugin.farm
-export const unloader = unplugin.unloader
+export const vite: typeof unplugin.vite = unplugin.vite
+export const rollup: typeof unplugin.rollup = unplugin.rollup
+export const webpack: typeof unplugin.webpack = unplugin.webpack
+export const rspack: typeof unplugin.rspack = unplugin.rspack
+export const esbuild: typeof unplugin.esbuild = unplugin.esbuild
+export const bun: typeof unplugin.bun = unplugin.bun
+export const rsbuild: typeof unplugin.rsbuild = unplugin.rsbuild
+export const rolldown: typeof unplugin.rolldown = unplugin.rolldown
+export const farm: typeof unplugin.farm = unplugin.farm
+export const unloader: typeof unplugin.unloader = unplugin.unloader

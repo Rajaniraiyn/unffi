@@ -59,27 +59,28 @@ function needsKoffi(type: CType<unknown>): boolean {
 type CallbackDef = { i: number; cb: CCallback<readonly CType<unknown>[], CType<unknown>> }
 
 function nativeDlopen<const S extends SymbolsSchema>(ffi: NodeFFIModule, path: string, schema: S): InferLibrary<S> {
+  const entries = Object.entries(schema)
   const ffiSchema: Record<string, NodeFFISignature> = {}
-  const callbackDefs: Record<string, CallbackDef[]> = {}
+  const callbackDefs: Record<string, CallbackDef[]> = Object.create(null)
 
-  for (const [name, def] of Object.entries(schema)) {
+  for (const [name, def] of entries) {
     ffiSchema[name] = {
       arguments: def.args.map(argumentType),
       return:     nodeFfiTypeFor(def.returns.kind),
     }
-    const cbs = def.args
-      .map((a: CType<unknown>, i: number) =>
-        a.kind === 'function' ? { i, cb: a as CCallback<readonly CType<unknown>[], CType<unknown>> } : null,
-      )
-      .filter((x): x is CallbackDef => x !== null)
-    if (cbs.length > 0) callbackDefs[name] = cbs
+    for (const [i, type] of def.args.entries()) {
+      if (type.kind === 'function') {
+        const defs = callbackDefs[name] ??= []
+        defs.push({ i, cb: type as CallbackDef['cb'] })
+      }
+    }
   }
 
   const { lib, functions } = ffi.dlopen(path, ffiSchema)
   const callbacks = new CallbackRegistry<bigint>()
   const symbols: Record<string, (...args: unknown[]) => unknown> = {}
 
-  for (const [name, def] of Object.entries(schema)) {
+  for (const [name, def] of entries) {
     const rawFn = functions[name]
     if (!rawFn) throw new Error(`[unffi/node] symbol "${name}" not found in ${path}`)
     const cbs = callbackDefs[name]

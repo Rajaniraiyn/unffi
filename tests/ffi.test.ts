@@ -11,8 +11,8 @@ const LIB = resolve('.fixtures/math')
 
 let lib: ReturnType<typeof openLib>
 
-function runtimeCType(kind: string): CType<any> {
-  return { kind } as unknown as CType<any>
+function runtimeCType(kind: string): CType<unknown> {
+  return { kind } as unknown as CType<unknown>
 }
 
 function openLib() {
@@ -102,7 +102,7 @@ describe('buffer', () => {
   })
 })
 
-describe('callbacks — apply', () => {
+describe('callbacks: apply', () => {
   test('apply(x => x * 2, 5) === 10', () => expect(lib.symbols.apply((x: number) => x * 2, 5)).toBe(10))
   test('apply(x => x + 1, 0) === 1',  () => expect(lib.symbols.apply((x: number) => x + 1, 0)).toBe(1))
   test('captures JS closure', () => {
@@ -112,7 +112,7 @@ describe('callbacks — apply', () => {
   })
 })
 
-describe('callbacks — reduce', () => {
+describe('callbacks: reduce', () => {
   test('sum [1,2,3,4] === 10', () => {
     const arr = new Int32Array([1, 2, 3, 4])
     expect(lib.symbols.reduce_i32(arr, arr.length, 0, (a: number, b: number) => a + b)).toBe(10)
@@ -123,7 +123,7 @@ describe('callbacks — reduce', () => {
   })
 })
 
-describe('callbacks — sort', () => {
+describe('callbacks: sort', () => {
   test('ascending', () => {
     const arr = new Int32Array([5, 3, 1, 4, 2])
     lib.symbols.sort_i32(arr, arr.length, (a: number, b: number) => a - b)
@@ -136,7 +136,7 @@ describe('callbacks — sort', () => {
   })
 })
 
-describe('callbacks — cstring through callback (normalised)', () => {
+describe('callbacks: cstring through callback (normalised)', () => {
   test('with_message("hello") → callback receives "hello"', () => {
     let received: string | null = null
     lib.symbols.with_message((msg: string) => { received = msg }, 'hello')
