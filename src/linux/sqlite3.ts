@@ -1,0 +1,15 @@
+import type { InferLibrary } from '../define.js'
+import { dlopen } from '../index.js'
+import { resolveBindingLibraryPathSync } from '../paths.js'
+import { sqlite3Schema } from '../system/sqlite3.js'
+
+export { sqlite3Schema }
+
+export const sqlite3LibraryPaths = {
+  env: 'UNFFI_SQLITE3_PATH',
+  candidates: ['libsqlite3.so.0'],
+} as const
+
+export async function openSQLite3(pathOverride?: string): Promise<InferLibrary<typeof sqlite3Schema>> {
+  return dlopen(resolveBindingLibraryPathSync(sqlite3LibraryPaths, { platform: 'linux', pathOverride }), sqlite3Schema)
+}

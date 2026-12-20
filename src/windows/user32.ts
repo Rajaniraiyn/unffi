@@ -11,6 +11,9 @@ export const user32LibraryPaths = {
 export const user32Schema = {
   GetSystemMetrics: { args: [t.i32], returns: t.i32 },
   GetDoubleClickTime: { args: [], returns: t.u32 },
+  GetMessageTime: { args: [], returns: t.i32 },
+  GetSysColor: { args: [t.i32], returns: t.u32 },
+  GetKeyboardType: { args: [t.i32], returns: t.i32 },
 } as const satisfies SymbolsSchema
 
 export async function openUser32(pathOverride?: string): Promise<InferLibrary<typeof user32Schema>> {

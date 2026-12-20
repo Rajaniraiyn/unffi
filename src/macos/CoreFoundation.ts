@@ -12,6 +12,14 @@ export const coreFoundationSchema = {
   CFAbsoluteTimeGetCurrent: { args: [], returns: t.f64 },
   CFStringGetTypeID: { args: [], returns: t.u64 },
   CFRelease: { args: [t.pointer], returns: t.void },
+  CFArrayGetTypeID: { args: [], returns: t.usize },
+  CFBooleanGetTypeID: { args: [], returns: t.usize },
+  CFDataGetTypeID: { args: [], returns: t.usize },
+  CFDateGetTypeID: { args: [], returns: t.usize },
+  CFDictionaryGetTypeID: { args: [], returns: t.usize },
+  CFNumberGetTypeID: { args: [], returns: t.usize },
+  CFSetGetTypeID: { args: [], returns: t.usize },
+  CFURLGetTypeID: { args: [], returns: t.usize },
 } as const satisfies SymbolsSchema
 
 export async function openCoreFoundation(pathOverride?: string): Promise<InferLibrary<typeof coreFoundationSchema>> {

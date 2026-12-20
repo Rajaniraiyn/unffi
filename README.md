@@ -66,8 +66,8 @@ Use `defineSchema` to keep argument tuples intact and `pickSymbols` to load a su
 import { dlopen, pickSymbols } from 'unffi'
 import { libmSchema } from 'unffi/linux/libm'
 
-await using math = await dlopen('libm.so.6', pickSymbols(libmSchema, 'sqrt', 'cos'))
-console.log(math.symbols.sqrt(25)) // 5
+await using math = await dlopen('libm.so.6', pickSymbols(libmSchema, 'hypot', 'pow'))
+console.log(math.symbols.hypot(3, 4)) // 5
 ```
 
 ## Dependency compatibility
@@ -88,7 +88,9 @@ Import `t` from `unffi` for runtime extensions. The `unffi/types` entry provides
 
 OS-specific helpers are available from `unffi/linux`, `unffi/macos`, and `unffi/windows`. Path resolution utilities are available from `unffi/paths`.
 
-Generated library subpaths expose focused, typed bindings for common system APIs:
+Linux and macOS export `openZlib()` for compression and checksums and `openSQLite3()` for version, string and SQL completeness checks. These require the installed native libraries. Windows exports `openWinmm()` for timers and multimedia device counts.
+
+Import the helper for your platform from its library subpath.
 
 ```ts
 import { openCoreFoundation } from 'unffi/macos/CoreFoundation'

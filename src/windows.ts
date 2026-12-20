@@ -1,7 +1,7 @@
-import type { InferLibrary, SymbolsSchema } from './define.js'
+import { kernel32Schema } from './windows/kernel32.js'
+import type { InferLibrary } from './define.js'
 import { dlopen } from './index.js'
 import { resolveLibraryPathSync } from './paths.js'
-import { t } from './types.js'
 
 interface WindowsLibraryPathSet {
   readonly env: string
@@ -25,12 +25,7 @@ export const windowsLibraryPaths = {
   },
 } as const satisfies Record<string, WindowsLibraryPathSet>
 
-export const windowsKernel32Schema = {
-  GetCurrentProcessId: { args: [], returns: t.u32 },
-  GetCurrentThreadId:  { args: [], returns: t.u32 },
-  GetTickCount64:      { args: [], returns: t.u64 },
-  lstrlenA:            { args: [t.cstring], returns: t.i32 },
-} as const satisfies SymbolsSchema
+export const windowsKernel32Schema = kernel32Schema
 
 export async function openKernel32(pathOverride?: string): Promise<InferLibrary<typeof windowsKernel32Schema>> {
   return dlopen(resolveWindowsLibraryPath(windowsLibraryPaths.kernel32, pathOverride), windowsKernel32Schema)
@@ -69,3 +64,7 @@ function resolveWindowsInput(input: string): string {
 function dedupe(values: readonly (string | undefined)[]): string[] {
   return [...new Set(values.filter((value): value is string => value !== undefined))]
 }
+
+export * from './windows/winmm.js'
+export * from './windows/advapi32.js'
+export * from './windows/user32.js'

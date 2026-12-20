@@ -69,3 +69,17 @@ console.log({
 ```
 
 Headless Windows runners may report different display metrics than a desktop session.
+
+## Wide strings, counters and multimedia
+
+```ts
+import { openKernel32, openWinmm } from 'unffi/windows'
+
+await using kernel = await openKernel32()
+console.log(kernel.symbols.lstrlenW(new Uint16Array([0x03a9, 0]))) // 1
+const frequency = new BigInt64Array(1)
+if (kernel.symbols.QueryPerformanceFrequency(frequency)) console.log(frequency[0])
+
+await using multimedia = await openWinmm()
+console.log(multimedia.symbols.waveOutGetNumDevs())
+```
