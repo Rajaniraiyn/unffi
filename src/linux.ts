@@ -2,7 +2,7 @@ import { libmSchema } from './linux/libm.js'
 import { libcSchema } from './linux/libc.js'
 import { statSync } from 'node:fs'
 import type { InferLibrary } from './define.js'
-import { dlopen } from './index.js'
+import { dlopen } from './runtime.js'
 import { resolveLibraryPathSync } from './paths.js'
 
 interface LinuxLibraryPathSet {

@@ -1,3 +1,4 @@
+import { t as native } from '../../dist/types.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { bindWasm, t } from '../../dist/wasm.js'
@@ -17,6 +18,7 @@ assert.equal(lib.symbols.invert(true), false)
 assert.equal(lib.symbols.promote(255), -1)
 assert.throws(() => bindWasm(instance.exports, { missing: { args: [], returns: t.i32 } }), /Missing/)
 assert.throws(() => bindWasm(instance.exports, { add: { args: [], returns: t.i32 } }), /argument count/)
+assert.throws(() => bindWasm(instance.exports, { bits: { args: [], returns: native.usize } }), /fixed-width/)
 lib.close()
 assert.throws(() => lib.symbols.bits(), /closed/)
 await assert.rejects(lib.symbols.wide(), /closed/)

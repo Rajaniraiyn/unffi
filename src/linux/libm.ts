@@ -1,6 +1,6 @@
 import { t } from '../types.js'
 import type { InferLibrary, SymbolsSchema } from '../define.js'
-import { dlopen } from '../index.js'
+import { dlopen } from '../runtime.js'
 import { resolveBindingLibraryPathSync } from '../paths.js'
 
 export const libmLibraryPaths = {

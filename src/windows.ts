@@ -1,6 +1,6 @@
 import { kernel32Schema } from './windows/kernel32.js'
 import type { InferLibrary } from './define.js'
-import { dlopen } from './index.js'
+import { dlopen } from './runtime.js'
 import { resolveLibraryPathSync } from './paths.js'
 
 interface WindowsLibraryPathSet {

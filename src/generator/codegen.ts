@@ -24,7 +24,7 @@ export function generateLibraryModule(binding: LibraryBinding, options: CodegenO
       ]
     : [
         `import type { InferLibrary, SymbolsSchema } from '${importPrefix}/define.js'`,
-        `import { dlopen } from '${importPrefix}/index.js'`,
+        `import { dlopen } from '${importPrefix}/runtime.js'`,
         `import { resolveBindingLibraryPathSync } from '${importPrefix}/paths.js'`,
         `import { t } from '${importPrefix}/types.js'`,
       ]

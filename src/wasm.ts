@@ -1,25 +1,11 @@
 import type { InferLibrary, SymbolDef } from './define.js'
 import type { CType, CTypeKind } from './types.js'
-import { t as core } from './types.js'
+import { scalars as t } from './scalars.js'
 
-export { defineSchema, pickSymbols } from './types.js'
+export { defineSchema, pickSymbols } from './define.js'
 export type { InferArgs, InferResult, InferLibrary } from './define.js'
 
-// Keep this entry free of Node builtins so it can load directly in a browser.
-export const t = {
-  void: core.void,
-  bool: core.bool,
-  i8: core.i8,
-  i16: core.i16,
-  i32: core.i32,
-  i64: core.i64,
-  u8: core.u8,
-  u16: core.u16,
-  u32: core.u32,
-  u64: core.u64,
-  f32: core.f32,
-  f64: core.f64,
-}
+export { t }
 
 type Scalar = number | bigint | boolean
 export type WasmSchema = Record<
@@ -55,12 +41,7 @@ function convert(kind: CTypeKind, value: number | bigint): Scalar | void {
 }
 
 function validate(name: string, type: CType<unknown>, result = false) {
-  if (
-    type === core.usize ||
-    type === core.isize ||
-    !Object.hasOwn(t, type.kind) ||
-    (!result && type.kind === 'void')
-  ) {
+  if ('nativeWidth' in type || !Object.hasOwn(t, type.kind) || (!result && type.kind === 'void')) {
     throw new TypeError(`[unffi/wasm] ${name} requires fixed-width scalar types`)
   }
 }

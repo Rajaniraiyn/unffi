@@ -1,7 +1,7 @@
 import { libSystemSchema } from './macos/libSystem.js'
 import { coreFoundationSchema } from './macos/CoreFoundation.js'
 import type { InferLibrary } from './define.js'
-import { dlopen } from './index.js'
+import { dlopen } from './runtime.js'
 import { resolveLibraryPathSync } from './paths.js'
 
 interface MacOSLibraryPathSet {
